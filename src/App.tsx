@@ -3,7 +3,9 @@ import knotIcon from './assets/knot-icon.svg'
 import { screenToWorld, SEMANTIC_ZOOM_THRESHOLD } from './camera'
 import { nodeAtPoint } from './canvas/hitTest'
 import { isTyping, useCanvasCamera, type Bounds } from './useCanvasCamera'
-import RadialWheel, { type WheelTarget } from './RadialWheel'
+import { FlashcardDeck } from './flashcards/FlashcardDeck'
+import { cardsFor, type Flashcard } from './flashcards/deck'
+import RadialWheel, { type WheelChoice, type WheelTarget } from './RadialWheel'
 import SubCanvas, { layoutItems } from './SubCanvas'
 import NodeBrief, { type Connection, type SpawnKind } from './NodeBrief'
 import ZoomControls from './ZoomControls'
@@ -268,6 +270,7 @@ function BoardCanvas({ store, progressStore, team, initialComments, canEdit, foc
   const [explainBusy, setExplainBusy] = useState(false)
   const [layer, setLayer] = useState<CollabLayer>('personal')
   const [sub, setSub] = useState<SubCanvasState | null>(null)
+  const [flash, setFlash] = useState<{ topic: string; cards: Flashcard[]; matched: number } | null>(null)
   const [wheel, setWheel] = useState<WheelState | null>(null)
   const [bloomId, setBloomId] = useState<string | null>(null)
   const [showCoverage, setShowCoverage] = useState(false)
@@ -345,12 +348,12 @@ function BoardCanvas({ store, progressStore, team, initialComments, canEdit, foc
     },
     [briefIdForAbort],
   )
-  const live = useRef({ graph, sub, wheel, selectedNodeId, briefNodeId, dragPos, look, tool, selection, paletteOpen, drawingSection, boxDragPos })
-  live.current = { graph, sub, wheel, selectedNodeId, briefNodeId, dragPos, look, tool, selection, paletteOpen, drawingSection, boxDragPos }
+  const live = useRef({ graph, sub, wheel, selectedNodeId, briefNodeId, dragPos, look, tool, selection, paletteOpen, drawingSection, boxDragPos, flash })
+  live.current = { graph, sub, wheel, selectedNodeId, briefNodeId, dragPos, look, tool, selection, paletteOpen, drawingSection, boxDragPos, flash }
 
   const camera = useCanvasCamera({
     initial: { x: 40, y: 60, scale: 0.5 },
-    enabled: () => !live.current.sub && !live.current.wheel && !live.current.look && !live.current.paletteOpen,
+    enabled: () => !live.current.sub && !live.current.wheel && !live.current.look && !live.current.paletteOpen && !live.current.flash,
     onSpaceTap: () => {
       const id = live.current.selectedNodeId
       if (id) openLookRef.current(id)
@@ -517,7 +520,7 @@ function BoardCanvas({ store, progressStore, team, initialComments, canEdit, foc
       const isRedo = (key === 'z' && e.shiftKey) || (key === 'y' && e.ctrlKey && !e.metaKey)
       if (!isUndo && !isRedo) return
       // Let text fields keep their own undo; ignore while a drag, the wheel, or the sub-canvas is active.
-      if (isTyping() || live.current.sub || live.current.wheel || live.current.look || live.current.dragPos.size) return
+      if (isTyping() || live.current.sub || live.current.wheel || live.current.look || live.current.flash || live.current.dragPos.size) return
       e.preventDefault()
       const h = historyRef.current
       if (h && (isUndo ? h.undo() : h.redo())) showToastRef.current(isUndo ? 'Undone' : 'Redone')
@@ -1256,7 +1259,15 @@ function BoardCanvas({ store, progressStore, team, initialComments, canEdit, foc
   )
 
   const handleWheelSelect = useCallback(
-    (target: WheelTarget, direction: WheelDirection) => {
+    (target: WheelTarget, direction: WheelChoice) => {
+      if (direction === 'flashcards') {
+        // Demo: a hand-written deck from the lecture slides (no AI call), with this node's or box's cards first.
+        const g = live.current.graph
+        const text = target.scope === 'node'
+          ? target.label
+          : [target.label, ...g.nodes.filter((n) => n.clusterId === target.id).map((n) => n.title)].join(' ')
+        return setFlash({ topic: target.label, ...cardsFor(text) })
+      }
       const kind = SLOT_TO_KIND[direction]
       if (kind !== 'shortcut') return openMaterial(target, kind)
       if (target.scope === 'node') return openBrief(target.id)
@@ -1309,7 +1320,7 @@ function BoardCanvas({ store, progressStore, team, initialComments, canEdit, foc
   // Shift opens the wheel, Esc closes panels.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isTyping() || live.current.sub || live.current.wheel || live.current.look) return
+      if (isTyping() || live.current.sub || live.current.wheel || live.current.look || live.current.flash) return
       if (e.key === 'Shift' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
         openWheelAt(camera.mouseRef.current.x, camera.mouseRef.current.y, 'hold')
       } else if (e.key === 'Escape') {
@@ -1431,7 +1442,7 @@ function BoardCanvas({ store, progressStore, team, initialComments, canEdit, foc
         setPaletteOpen(true)
         return
       }
-      if (isTyping() || live.current.sub || live.current.wheel || live.current.look || live.current.paletteOpen) return
+      if (isTyping() || live.current.sub || live.current.wheel || live.current.look || live.current.flash || live.current.paletteOpen) return
       const hasTextSelection = !(window.getSelection()?.isCollapsed ?? true)
       if (mod && e.key.toLowerCase() === 'a' && !e.shiftKey && !hasTextSelection) {
         // Figma/Canva: select everything. Press again, with all already selected, to delete all.
@@ -2229,6 +2240,7 @@ function BoardCanvas({ store, progressStore, team, initialComments, canEdit, foc
         )}
       </div>
 
+      {flash && <FlashcardDeck topic={flash.topic} cards={flash.cards} matched={flash.matched} onClose={() => setFlash(null)} />}
       {sub && <SubCanvas sub={sub} setSub={setSub} onExit={() => setSub(null)} onPin={pinToMap} />}
 
       {wheel && (

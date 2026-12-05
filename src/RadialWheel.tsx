@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { THEME_COLOR } from './theme'
 import type { ClusterTheme, WheelDirection, WheelSlot } from './types'
+import './flashcards/flashcards.css'
+
+/** A wheel pick: one of the four material directions, or the flashcards button just outside the ring. */
+export type WheelChoice = WheelDirection | 'flashcards'
 
 export const WHEEL_SLOTS: WheelSlot[] = [
   { id: 'ppt', direction: 'up', label: 'Slides', icon: '📊' },
@@ -26,6 +30,9 @@ const KEY_DIR: Record<string, WheelDirection> = {
 const RADIUS = 96
 const EDGE_PAD = 175
 const DEAD_ZONE = 30
+/** The flashcards button sits outside the ring, bottom-right. */
+const EXTRA = { dx: 116, dy: 116 }
+const EXTRA_ZONE = 140
 
 export interface WheelTarget {
   /** 'node' = that node's own material; 'container' = all nodes in the box combined. */
@@ -41,13 +48,13 @@ interface Props {
   target: WheelTarget
   /** 'hold' = opened by holding Shift, confirmed on release. 'click' = opened from the HUD button. */
   mode: 'hold' | 'click'
-  onSelect: (direction: WheelDirection) => void
+  onSelect: (choice: WheelChoice) => void
   onClose: () => void
 }
 
 export default function RadialWheel({ openAt, target, mode, onSelect, onClose }: Props) {
-  const [selected, setSelected] = useState<WheelDirection | null>(null)
-  const selectedRef = useRef<WheelDirection | null>(null)
+  const [selected, setSelected] = useState<WheelChoice | null>(null)
+  const selectedRef = useRef<WheelChoice | null>(null)
   const cbRef = useRef({ onSelect, onClose })
   cbRef.current = { onSelect, onClose }
 
@@ -56,7 +63,7 @@ export default function RadialWheel({ openAt, target, mode, onSelect, onClose }:
   const cy = Math.min(window.innerHeight - EDGE_PAD, Math.max(EDGE_PAD, openAt.y))
 
   useEffect(() => {
-    const pick = (dir: WheelDirection | null) => {
+    const pick = (dir: WheelChoice | null) => {
       selectedRef.current = dir
       setSelected(dir)
     }
@@ -69,6 +76,8 @@ export default function RadialWheel({ openAt, target, mode, onSelect, onClose }:
       const dy = e.clientY - cy
       if (Math.hypot(dx, dy) < DEAD_ZONE) return pick(null)
       const angle = Math.atan2(dy, dx)
+      // Far out toward the bottom-right corner: the flashcards button.
+      if (Math.hypot(dx, dy) > EXTRA_ZONE && angle > Math.PI / 12 && angle < (5 * Math.PI) / 12) return pick('flashcards')
       const q = Math.PI / 4
       if (angle >= -q && angle < q) pick('right')
       else if (angle >= q && angle < 3 * q) pick('down')
@@ -76,7 +85,10 @@ export default function RadialWheel({ openAt, target, mode, onSelect, onClose }:
       else pick('left')
     }
     const onKeyDown = (e: KeyboardEvent) => {
-      if (KEY_DIR[e.key]) {
+      if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault()
+        pick('flashcards')
+      } else if (KEY_DIR[e.key]) {
         e.preventDefault()
         pick(KEY_DIR[e.key])
       } else if (e.key === 'Enter') {
@@ -114,7 +126,7 @@ export default function RadialWheel({ openAt, target, mode, onSelect, onClose }:
     >
       <div className={`wheel scope-${target.scope}`} style={style} onMouseDown={(e) => e.stopPropagation()}>
         <div className="wheel-ring" />
-        {selected && <div className={`wheel-sector dir-${selected}`} />}
+        {selected && selected !== 'flashcards' && <div className={`wheel-sector dir-${selected}`} />}
         <div className="wheel-hub">
           <span className="wheel-hub-scope">{target.scope === 'container' ? 'Box · combined' : 'Node'}</span>
           <span className="wheel-hub-label">{target.label}</span>
@@ -144,9 +156,27 @@ export default function RadialWheel({ openAt, target, mode, onSelect, onClose }:
             </button>
           )
         })}
+        <button
+          type="button"
+          className={`wheel-bubble wheel-extra ${selected === 'flashcards' ? 'is-selected' : ''}`}
+          style={{ left: EXTRA.dx, top: EXTRA.dy }}
+          onMouseEnter={() => {
+            selectedRef.current = 'flashcards'
+            setSelected('flashcards')
+          }}
+          onMouseDown={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            onSelect('flashcards')
+            onClose()
+          }}
+        >
+          <span className="wheel-icon">🃏</span>
+          <span className="wheel-label">Flashcards</span>
+        </button>
       </div>
       <div className="wheel-help" style={{ left: cx, top: cy + RADIUS + 78 }}>
-        {mode === 'hold' ? 'Point or use WASD · release Shift to open' : 'Click an option · Esc to close'}
+        {mode === 'hold' ? 'Point or use WASD (F = flashcards) · release Shift to open' : 'Click an option · Esc to close'}
       </div>
     </div>
   )
