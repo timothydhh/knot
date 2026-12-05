@@ -5,6 +5,7 @@ import { nodeAtPoint } from './canvas/hitTest'
 import { isTyping, useCanvasCamera, type Bounds } from './useCanvasCamera'
 import { FlashcardDeck } from './flashcards/FlashcardDeck'
 import { cardsFor, type Flashcard } from './flashcards/deck'
+import { pagesForNode } from './flashcards/slidePages'
 import RadialWheel, { type WheelChoice, type WheelTarget } from './RadialWheel'
 import SubCanvas, { layoutItems } from './SubCanvas'
 import NodeBrief, { type Connection, type SpawnKind } from './NodeBrief'
@@ -1197,7 +1198,9 @@ function BoardCanvas({ store, progressStore, team, initialComments, canEdit, foc
       for (const { node, fileId, pages } of refs) {
         const { pages: drawn, name } = await byFile.get(fileId)!
         if (drawn.length === 0) continue
-        const wanted = pages.length > 0 ? drawn.filter((p) => pages.includes(p.page)) : wholeFileForOne ? drawn : drawn.slice(0, 1)
+        // One node often cites a single slide: open the slides around it too (and, for the demo lecture, its flashcards' slides).
+        const show = pages.length === 0 && wholeFileForOne ? null : pagesForNode(pages, drawn.length, { fileName: name, text: `${node.title} ${node.takeaway ?? ''}` })
+        const wanted = show ? drawn.filter((p) => show.includes(p.page)) : drawn
         const quotes = new Map((node.sources ?? []).filter((r) => r.fileId === fileId && r.page && r.quote).map((r) => [r.page as number, r.quote as string]))
         wanted.forEach((p) => {
           const third = Math.min(2, Math.floor((items.length * 3) / Math.max(1, drawn.length)))
@@ -1207,7 +1210,7 @@ function BoardCanvas({ store, progressStore, team, initialComments, canEdit, foc
             stage: (['Input', 'Core Concept', 'Output'] as const)[third],
             badge: `Page ${p.page}${name ? ` • ${name}` : ''}`,
             title: `${node.title} · page ${p.page}`,
-            desc: quotes.get(p.page) ?? node.takeaway,
+            desc: quotes.get(p.page) ?? (pages.includes(p.page) ? node.takeaway : 'Related slide from the same lecture'),
             accent: BOX_THEMES[items.length % BOX_THEMES.length],
             x: 0,
             y: 0,
@@ -1910,11 +1913,7 @@ function BoardCanvas({ store, progressStore, team, initialComments, canEdit, foc
                     <div className="node-title">{n.title}</div>
                   )}
                   {(detailed || showTakeaways) && n.takeaway && <div className="node-takeaway">{n.takeaway}</div>}
-                  {detailed && n.content && (
-                    <div className="node-content">
-                      {n.content.split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}
-                    </div>
-                  )}
+                  {/* A node's notes stay in its brief and document window; the card only shows the title and a short takeaway, at any zoom. */}
                   {canEdit && tool === 'select' && selected && multi.length < 2 && (
                     <span
                       className="node-handle"

@@ -249,7 +249,11 @@ kbd {
 .node-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.25; }
 .is-overview .node-title { font-size: 25px; }
 .is-overview .node-type { font-size: 13px; }
-.node-takeaway { margin-top: 6px; font-size: 12.5px; line-height: 1.45; color: var(--text-soft); }
+.node-takeaway {
+  margin-top: 6px; font-size: 12.5px; line-height: 1.45; color: var(--text-soft);
+  /* Never taller than the card: three lines, then an ellipsis. */
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+}
 .node-content {
   margin-top: 8px; font-size: 12px; line-height: 1.5; color: var(--text-body);
   max-height: calc(100% - 64px); overflow-y: auto; padding-right: 2px;
@@ -394,15 +398,12 @@ kbd {
 .wheel-sector {
   position: absolute; width: 300px; height: 300px; left: -150px; top: -150px;
   border-radius: 50%; pointer-events: none;
-  background: conic-gradient(from -45deg, color-mix(in srgb, var(--wheel) 22%, transparent) 0 90deg, transparent 90deg);
+  /* One fifth of the ring (72°), centred on the top; rotated to the picked part. */
+  background: conic-gradient(from -36deg, color-mix(in srgb, var(--wheel) 22%, transparent) 0 72deg, transparent 72deg);
   -webkit-mask: radial-gradient(circle, transparent 58px, #000 59px);
   mask: radial-gradient(circle, transparent 58px, #000 59px);
   transition: transform 0.12s ease;
 }
-.wheel-sector.dir-up { transform: rotate(0deg); }
-.wheel-sector.dir-right { transform: rotate(90deg); }
-.wheel-sector.dir-down { transform: rotate(180deg); }
-.wheel-sector.dir-left { transform: rotate(270deg); }
 .wheel-hub {
   position: absolute; width: 112px; height: 112px; left: -56px; top: -56px;
   border-radius: 50%;
@@ -417,7 +418,7 @@ kbd {
 .wheel-hub-label { font-size: 12.5px; font-weight: 700; line-height: 1.15; }
 .wheel-hub-sub { font-size: 10px; color: var(--muted); }
 .wheel-bubble {
-  position: absolute; width: 84px; height: 84px; margin: -42px 0 0 -42px;
+  position: absolute; width: 80px; height: 80px; margin: -40px 0 0 -40px;
   border-radius: 50%;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   border: 1px solid var(--border-strong);

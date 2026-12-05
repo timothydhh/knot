@@ -13,11 +13,20 @@ export const WHEEL_SLOTS: WheelSlot[] = [
   { id: 'shortcut', direction: 'left', label: 'Brief & AI', icon: '⚡' },
 ]
 
-const DIR_OFFSET: Record<WheelDirection, { dx: number; dy: number }> = {
-  up: { dx: 0, dy: -1 },
-  right: { dx: 1, dy: 0 },
-  down: { dx: 0, dy: 1 },
-  left: { dx: -1, dy: 0 },
+/** The five equal parts of the wheel, clockwise from the top: Flashcards sits right after Slides. */
+const RING: { choice: WheelChoice; label: string; icon: string }[] = [
+  { choice: 'up', label: 'Slides', icon: '📊' },
+  { choice: 'flashcards', label: 'Flashcards', icon: '🃏' },
+  { choice: 'right', label: 'Diagrams', icon: '🖼️' },
+  { choice: 'down', label: 'Notes', icon: '📝' },
+  { choice: 'left', label: 'Brief & AI', icon: '⚡' },
+]
+const PART = 360 / RING.length
+
+/** Which part of the ring a point (relative to the hub) is in: 0 = top, counting clockwise. */
+export function ringIndexAt(dx: number, dy: number): number {
+  const fromTop = ((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360
+  return Math.floor((fromTop + PART / 2) / PART) % RING.length
 }
 
 const KEY_DIR: Record<string, WheelDirection> = {
@@ -30,9 +39,6 @@ const KEY_DIR: Record<string, WheelDirection> = {
 const RADIUS = 96
 const EDGE_PAD = 175
 const DEAD_ZONE = 30
-/** The flashcards button sits outside the ring, bottom-right. */
-const EXTRA = { dx: 116, dy: 116 }
-const EXTRA_ZONE = 140
 
 export interface WheelTarget {
   /** 'node' = that node's own material; 'container' = all nodes in the box combined. */
@@ -75,14 +81,7 @@ export default function RadialWheel({ openAt, target, mode, onSelect, onClose }:
       const dx = e.clientX - cx
       const dy = e.clientY - cy
       if (Math.hypot(dx, dy) < DEAD_ZONE) return pick(null)
-      const angle = Math.atan2(dy, dx)
-      // Far out toward the bottom-right corner: the flashcards button.
-      if (Math.hypot(dx, dy) > EXTRA_ZONE && angle > Math.PI / 12 && angle < (5 * Math.PI) / 12) return pick('flashcards')
-      const q = Math.PI / 4
-      if (angle >= -q && angle < q) pick('right')
-      else if (angle >= q && angle < 3 * q) pick('down')
-      else if (angle >= -3 * q && angle < -q) pick('up')
-      else pick('left')
+      pick(RING[ringIndexAt(dx, dy)].choice)
     }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'f' || e.key === 'F') {
@@ -126,28 +125,28 @@ export default function RadialWheel({ openAt, target, mode, onSelect, onClose }:
     >
       <div className={`wheel scope-${target.scope}`} style={style} onMouseDown={(e) => e.stopPropagation()}>
         <div className="wheel-ring" />
-        {selected && selected !== 'flashcards' && <div className={`wheel-sector dir-${selected}`} />}
+        {selected && <div className="wheel-sector" style={{ transform: `rotate(${RING.findIndex((r) => r.choice === selected) * PART}deg)` }} />}
         <div className="wheel-hub">
           <span className="wheel-hub-scope">{target.scope === 'container' ? 'Box · combined' : 'Node'}</span>
           <span className="wheel-hub-label">{target.label}</span>
           <span className="wheel-hub-sub">{target.sublabel}</span>
         </div>
-        {WHEEL_SLOTS.map((slot) => {
-          const off = DIR_OFFSET[slot.direction]
+        {RING.map((slot, i) => {
+          const a = ((i * PART - 90) * Math.PI) / 180
           return (
             <button
-              key={slot.id}
+              key={slot.choice}
               type="button"
-              className={`wheel-bubble ${selected === slot.direction ? 'is-selected' : ''}`}
-              style={{ left: off.dx * RADIUS, top: off.dy * RADIUS }}
+              className={`wheel-bubble ${selected === slot.choice ? 'is-selected' : ''}`}
+              style={{ left: Math.cos(a) * RADIUS, top: Math.sin(a) * RADIUS }}
               onMouseEnter={() => {
-                selectedRef.current = slot.direction
-                setSelected(slot.direction)
+                selectedRef.current = slot.choice
+                setSelected(slot.choice)
               }}
               onMouseDown={(e) => {
                 e.preventDefault()
                 e.stopPropagation()
-                onSelect(slot.direction)
+                onSelect(slot.choice)
                 onClose()
               }}
             >
@@ -156,24 +155,6 @@ export default function RadialWheel({ openAt, target, mode, onSelect, onClose }:
             </button>
           )
         })}
-        <button
-          type="button"
-          className={`wheel-bubble wheel-extra ${selected === 'flashcards' ? 'is-selected' : ''}`}
-          style={{ left: EXTRA.dx, top: EXTRA.dy }}
-          onMouseEnter={() => {
-            selectedRef.current = 'flashcards'
-            setSelected('flashcards')
-          }}
-          onMouseDown={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
-            onSelect('flashcards')
-            onClose()
-          }}
-        >
-          <span className="wheel-icon">🃏</span>
-          <span className="wheel-label">Flashcards</span>
-        </button>
       </div>
       <div className="wheel-help" style={{ left: cx, top: cy + RADIUS + 78 }}>
         {mode === 'hold' ? 'Point or use WASD (F = flashcards) · release Shift to open' : 'Click an option · Esc to close'}
