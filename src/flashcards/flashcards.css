@@ -55,6 +55,3 @@
 .fc-done { text-align: center; padding: 30px 0 8px; }
 .fc-done-big { font-size: 44px; font-weight: 800; color: var(--accent); }
 .fc-done-sub { color: var(--muted); margin-bottom: 20px; }
-
-/* The flashcards button sits just outside the wheel, bottom-right. */
-.wheel-bubble.wheel-extra { width: 76px; height: 76px; margin: -38px 0 0 -38px; }
