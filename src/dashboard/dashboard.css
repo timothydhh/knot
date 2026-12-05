@@ -829,15 +829,12 @@
 /* --------------------------------------------------------------------------
    Filter & View Switcher Bar
    -------------------------------------------------------------------------- */
-.filter-bar {
+/* Type filter + grid/list switch, in the header next to the search box. */
+.dash-filters {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 18px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--border);
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .seg-tabs {
