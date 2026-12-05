@@ -52,7 +52,7 @@ A 2D canvas where a student turns their own course material into a map of boxes 
 | --- | --- | --- |
 | Mastery | New / learning / mastered / review per node, **private per user** | earlier |
 | Coverage by box | Panel with progress per box; closable and draggable | #159 |
-| Review queue | Spaced-repetition list of nodes to review | #179 |
+| Review queue | List of nodes due for review: status `review` first, then `learning`, each in board order. No time-based spacing yet (corrected 6 Dec, see §12.2) | #179 |
 | Comments | Threads, replies, resolve, @mentions in the node brief | #178 |
 
 ### 2.5 Collaboration (live)
@@ -563,3 +563,57 @@ Cost items added on 6 Dec that §8 doesn't list yet: refunds, VAT shown tax-incl
 6. Survey results for proposal §1.3; add "Have you ever bought notes from a senior? How much?" as evidence for unfair advantage 2.
 7. Legal review: UU PDP implementing regulation, DPIA, BINUS rules on sharing notes, before any university sale or public Course Canvas launch.
 8. Questions for the committee: are templates or boilerplates allowed at the Hacking Day? May screenshots or video of the prototype appear in the proposal?
+
+## 12. Proposal alignment: Sections 2 and 3 (6 Dec)
+
+EDO's proposal drafts for Section 2 (Solution Description) and Section 3 (AI Implementation), checked against the code on `main` (e4b51df). Nothing here changes what is built; it records what the proposal claims, what was corrected, and what stays planned.
+
+### 12.1 Rule: the proposal describes only what is built
+
+Sections 2 and 3 of the proposal describe only features in the prototype. Planned features stay in this PRD (§7.2, §7.4) and appear only in the proposal's roadmap (Section 6.2). Taken out of proposal Section 2, status unchanged here: staged proposals (about 15 essential concepts first), skeleton map, Guided Build, Gap Check, exam scope selector, presenter-led teach mode, Reveal mode, opt-in exam reminder.
+
+### 12.2 Corrections found in the code check
+
+| Claim | What the code does | Fixed in |
+|---|---|---|
+| Review queue is "spaced repetition" (§2.4 here, earlier proposal drafts) | `src/canvas/reviewQueue.ts`: nodes with status `review` or `learning`, `review` first, board order; no intervals or due dates | §2.4 row above; proposal 2.3 now says "a review queue that brings back the concepts still marked as learning or needing review" and no longer cites spaced-practice research |
+| Roadmap is proposal Section 3 | Roadmap is proposal Section 6 (see §12.5) | Proposal 2.5 |
+
+Spaced repetition with real intervals stays a candidate for the roadmap.
+
+### 12.3 AI domains as the proposal states them (Section 3)
+
+| Domain | Status | Where in code | Notes |
+|---|---|---|---|
+| NLP: generative LLM (Claude Haiku 5.5) | Built | `server/src/ai/gateway.ts`, `ai/check/factCheck.ts`, `ai/check/answerCheck.ts` | Map, expansion (deeper / example / analogy), Friend tutor, quizzes and grading; file-based content checked against cited pages. Cost ≈ Rp50 per action (§8.1), ≈ 20× cheaper than Sonnet |
+| Computer vision (same model's vision) | Built | `server/src/ai/vision/read.ts`, called from `ai/runJob.ts` | Photos and screenshots of quizzes, exam questions, worksheets, notes, syllabi → text (formulas, tables, one "Figure:" line per figure) → mapped. Text PDFs and slides are read with pdf.js, without vision |
+| Semantic search (embeddings + keywords) | Built; on only when `AI_EMBEDDING_MODEL` is set (team confirmed it is set in production) | `server/src/ai/embed/hybrid.ts`, `ai/friend/search.ts` | Ask-to-find via `pointAt`; cross-language matches ("photosynthesis" → "Fotosintesis"); board, then files, then Wikipedia |
+| Adaptive learning (rule-based learner model) | Built | `src/canvas/reviewQueue.ts`, `server/src/ai/friend/path.ts` | Private mastery updated by graded answers; review queue; study path from prerequisites and progress. No trained model |
+| Predictive learning (knowledge tracing) | Later phase, not built | — | Predicts concepts a student is likely to forget or find hard; predictions shown only to that student. Universities get only aggregated, anonymised course-level insights (§10 layer 3, ≥ 5 students, opt-out), bundled with an institutional licence as a later revenue stream (§11.5). Needs data and the legal review in §11.12 item 7 first |
+
+### 12.4 Deck cache: facts the proposal relies on
+
+`server/src/ai/outline.ts`, used in `ai/runJob.ts`: the key is the SHA-256 of the file's bytes plus the model name; a hit replays the stored outline through the same placer (layout is still computed); a cache that is down or holds a bad entry counts as a miss, never a failed job; outlines from images are not cached, because a second reading may be better. The proposal mentions it briefly in Section 3.1 and explains it under feasibility and scalability (Section 6.3), with storage and access in Section 5. Figures as in §8.7.
+
+### 12.5 Proposal structure and page budget
+
+10 pages, Times New Roman 12, spacing 1.5, margins 1 cm; cover, table of contents, references and appendices do not count.
+
+| Section | Pages |
+|---|---|
+| Ringkasan Eksekutif | 0.5 |
+| 1. Latar Belakang dan Analisis Masalah (1.2.1–1.2.5 = the five problems) | 1.75 |
+| 2. Deskripsi Solusi (2.2.1–2.2.5 answer 1.2.1–1.2.5; 2.3 retention; 2.4 study cases; 2.5 comparison) | 2.25 |
+| 3. Implementasi AI (3.1–3.5 as in §12.3) | 0.75 |
+| 4. Desain UX dan Wireframe | 1.5 |
+| 5. Rencana Data | 0.75 |
+| 6. Rancangan Implementasi, Dampak, dan Keberlanjutan (6.1 stack and architecture, 6.2 roadmap, 6.3 feasibility, 6.4 impact, 6.5 Lean Canvas) | 2.25 |
+
+Appendices: A Lean Canvas, B prototype screens and demo link, C full competitor comparison.
+
+### 12.6 Other claims checked, and one risk
+
+- Checked and true on `main`: link types `prerequisite of`, `part of`, `example of`, `used in`, `contrasts with` (`src/shared/ops.ts`); roles owner / editor / commenter / viewer; comments persisted on the server (#226); slide cards show the uploaded file's real pages (#224, #225); answers labelled from your material vs AI-added.
+- New on `main`, not in the proposal: flashcards next to the wheel with a demo deck and no AI (#231); licence now CC BY-NC-ND 4.0 (#232), which can support the IP part of proposal Section 6.
+- **Risk for judging:** since #227, accounts created after `AI_TRIAL_USERS_SINCE` get `AI_TRIAL_JOBS` (default 1) AI runs in total. A judge who signs up to try the live prototype gets one generation. Before submission: give judges a prepared demo account with a normal allowance, or raise `AI_TRIAL_JOBS` during judging.
+
