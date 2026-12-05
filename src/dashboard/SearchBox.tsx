@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useT } from '../i18n/useT'
 import type { Id } from '../shared/types'
+import { IconSearch } from './icons'
 import { search, type SearchDoc, type SearchHit } from './search'
 import './search.css'
 
@@ -22,13 +23,20 @@ export function SearchBox({ docs, loading, onFirstUse, onPick }: {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const input = useRef<HTMLInputElement>(null)
+  const inputId = useId()
   const listId = useId()
   const hits: SearchHit[] = query.trim() ? search(docs, query) : []
 
-  // `/` focuses the search anywhere on the dashboard, unless you're already typing in a field.
+  // `/` or Cmd/Ctrl+K focuses the search anywhere on the dashboard, unless you're already typing in a field.
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       const el = e.target as HTMLElement | null
+      const cmdK = (e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k'
+      if (cmdK) {
+        e.preventDefault()
+        input.current?.focus()
+        return
+      }
       if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return
       e.preventDefault()
@@ -53,7 +61,9 @@ export function SearchBox({ docs, loading, onFirstUse, onPick }: {
   const showPanel = open && query.trim() !== ''
   return (
     <div className="search" role="search">
+      <span className="search-icon" aria-hidden="true"><IconSearch /></span>
       <input
+        id={inputId}
         ref={input}
         type="search"
         role="combobox"
@@ -69,6 +79,7 @@ export function SearchBox({ docs, loading, onFirstUse, onPick }: {
         onBlur={() => setTimeout(() => setOpen(false), 120)} // lets a click on a result land first
         onKeyDown={onKeyDown}
       />
+      {!query && <kbd className="search-kbd" aria-hidden="true">/</kbd>}
       {showPanel && (
         <div className="search-panel">
           <ul id={listId} role="listbox" aria-label={t('search.results')}>
@@ -82,7 +93,7 @@ export function SearchBox({ docs, loading, onFirstUse, onPick }: {
                 onMouseDown={(e) => { e.preventDefault(); pick(h) }}
                 onMouseEnter={() => setActive(i)}
               >
-                <span className="hit-kind">{h.doc.kind === 'project' ? t('search.project') : t('search.node')}</span>
+                <span className={`hit-kind is-${h.doc.kind}`}>{h.doc.kind === 'project' ? t('search.project') : t('search.node')}</span>
                 <span className="hit-main">
                   <span className="hit-title">{h.where === 'title' ? <Marked text={h.text} start={h.start} length={h.length} /> : h.doc.title}</span>
                   {h.where === 'body' && <small className="hit-snippet"><Marked text={h.text} start={h.start} length={h.length} /></small>}

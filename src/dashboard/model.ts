@@ -106,6 +106,7 @@ export interface Thumb {
   width: number
   height: number
   boxes: { x: number; y: number; w: number; h: number; theme: string }[]
+  edges: { x1: number; y1: number; x2: number; y2: number }[]
   dots: { x: number; y: number }[]
 }
 
@@ -114,17 +115,30 @@ export function thumbnail(snapshot: BoardSnapshot, width = 200, height = 120, pa
   const xs: number[] = []
   const ys: number[] = []
   for (const c of snapshot.clusters) xs.push(c.x, c.x + c.w), ys.push(c.y, c.y + c.h)
-  for (const n of snapshot.nodes) xs.push(n.x, n.x + 210), ys.push(n.y, n.y + 92)
-  if (!xs.length) return { width, height, boxes: [], dots: [] }
+  for (const n of snapshot.nodes) xs.push(n.x, n.x + (n.w ?? 210)), ys.push(n.y, n.y + (n.h ?? 92))
+  if (!xs.length) return { width, height, boxes: [], edges: [], dots: [] }
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys)
   const s = Math.min((width - pad * 2) / Math.max(1, maxX - minX), (height - pad * 2) / Math.max(1, maxY - minY))
   const ox = (width - (maxX - minX) * s) / 2 - minX * s
   const oy = (height - (maxY - minY) * s) / 2 - minY * s
+  const centers = new Map<Id, { x: number; y: number }>()
+  const dots = snapshot.nodes.map((n) => {
+    const pt = { x: (n.x + (n.w ?? 210) / 2) * s + ox, y: (n.y + (n.h ?? 92) / 2) * s + oy }
+    centers.set(n.id, pt)
+    return pt
+  })
+  const edges: { x1: number; y1: number; x2: number; y2: number }[] = []
+  for (const e of snapshot.edges) {
+    const a = centers.get(e.from)
+    const b = centers.get(e.to)
+    if (a && b) edges.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y })
+  }
   return {
     width,
     height,
     boxes: snapshot.clusters.map((c) => ({ x: c.x * s + ox, y: c.y * s + oy, w: c.w * s, h: c.h * s, theme: c.theme })),
-    dots: snapshot.nodes.map((n) => ({ x: (n.x + 105) * s + ox, y: (n.y + 46) * s + oy })),
+    edges,
+    dots,
   }
 }
 

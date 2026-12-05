@@ -37,15 +37,17 @@ export function NameDialog({ title, initial = '', submitLabel, onSubmit, onClose
   )
 }
 
-export function NewProjectDialog({ onSubmit, onClose }: {
+export function NewProjectDialog({ initialType = 'study', initialTemplate = BLANK, onSubmit, onClose }: {
+  initialType?: ProjectType
+  initialTemplate?: string
   onSubmit: (input: Pick<CreateProjectInput, 'name' | 'type' | 'examDate' | 'deadline'>, templateId: string) => void
   onClose: () => void
 }) {
   const t = useT()
   const [name, setName] = useState('')
-  const [type, setType] = useState<ProjectType>('study')
+  const [type, setType] = useState<ProjectType>(initialType)
   const [date, setDate] = useState('')
-  const [template, setTemplate] = useState(BLANK)
+  const [template, setTemplate] = useState(initialTemplate)
   const templates = templatesFor(type)
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -60,13 +62,26 @@ export function NewProjectDialog({ onSubmit, onClose }: {
           <span>{t('common.name')}</span>
           <input autoFocus value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
         </label>
-        <label className="ui-field">
+        <div className="ui-field">
           <span>{t('dashboard.dialog.type')}</span>
-          <select value={type} onChange={(e) => { setType(e.target.value as ProjectType); setTemplate(BLANK) }}>
-            <option value="study">{t('dashboard.dialog.type.study')}</option>
-            <option value="project">{t('dashboard.dialog.type.project')}</option>
-          </select>
-        </label>
+          <div className="dialog-type-pills" role="radiogroup" aria-label={t('dashboard.dialog.type')}>
+            {(['study', 'project'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={type === k}
+                className={type === k ? 'on' : ''}
+                onClick={() => {
+                  setType(k)
+                  setTemplate(BLANK)
+                }}
+              >
+                {t(k === 'study' ? 'dashboard.dialog.type.study' : 'dashboard.dialog.type.project')}
+              </button>
+            ))}
+          </div>
+        </div>
         <label className="ui-field">
           <span>{t('template.label')}</span>
           <select value={template} onChange={(e) => setTemplate(e.target.value)}>
