@@ -3,32 +3,58 @@ import knotIcon from '../assets/knot-icon.svg'
 import { useT } from '../i18n/useT'
 import type { StringKey } from '../i18n'
 import { useAuth } from '../auth/AuthProvider'
-import type { Folder, KanvasApi, Project, Workspace } from '../shared/api'
-import type { Id } from '../shared/types'
+import type { Folder, KanvasApi, Project, ProjectType, Workspace } from '../shared/api'
+import type { BoardSnapshot, Id } from '../shared/types'
 import { can } from '../settings/permissions'
 import { ProjectSettingsDialog } from '../settings/ProjectSettingsDialog'
 import { ShareDialog } from '../settings/ShareDialog'
 import { apiErrorKey } from '../ui/apiErrorKey'
 import { ExpandCard } from '../ui/ExpandCard'
 import type { Rect } from '../ui/expandMath'
-import { ThemeToggle } from '../ui/ThemeToggle'
+import { ThemeSwitch } from '../ui/ThemeSwitch'
 import { ContextMenu, useContextMenu, type MenuItem } from '../ui/ContextMenu'
 import { MoveDialog, NameDialog, NewProjectDialog } from './dialogs'
-import { buildFolderTree, dropZone, folderOptions, folderPath, pinnedProjects, planFolderDrop, recentProjects, upcomingDates, type DropZone, type FolderNode } from './model'
-import { ProjectCard, type CardAction } from './ProjectCard'
+import {
+  IconArchive,
+  IconArrowUpRight,
+  IconAtlas,
+  IconFolder,
+  IconGrid,
+  IconList,
+  IconPlus,
+  IconShared,
+  IconSignOut,
+  IconTrash,
+} from './icons'
+import {
+  buildFolderTree,
+  dropZone,
+  folderOptions,
+  folderPath,
+  initials,
+  pinnedProjects,
+  planFolderDrop,
+  recentProjects,
+  upcomingDates,
+  type DropZone,
+  type FolderNode,
+} from './model'
+import { agoLabel, MapConstellation, MasteryRing, ProjectCard, type CardAction } from './ProjectCard'
 import { SearchBox } from './SearchBox'
 import { useBoardIndex } from './useBoardIndex'
 import { ProjectPreview } from './ProjectPreview'
 import { applyTemplate, BLANK, TEMPLATES, templateBatch } from './templates'
 import { boardTemplateBatch } from './boardTemplate'
 import './dashboard.css'
-import { navigate } from '../app/router'
+import { boardPath, navigate } from '../app/router'
 
 type View = { kind: 'folder'; id: Id | null } | { kind: 'archive' } | { kind: 'trash' } | { kind: 'shared' }
 type Drag = { type: 'folder' | 'project'; id: Id } | null
 type CtxTarget = { kind: 'project'; project: Project } | { kind: 'folder'; folder: Folder } | { kind: 'blank' }
+type TypeFilter = 'all' | ProjectType
+type LayoutMode = 'grid' | 'list'
 type DialogState =
-  | { kind: 'newProject' }
+  | { kind: 'newProject'; defaultType?: ProjectType; defaultTemplate?: string }
   | { kind: 'newFolder' }
   | { kind: 'rename'; folder: Folder }
   | { kind: 'moveProject'; project: Project }
@@ -38,6 +64,91 @@ type DialogState =
   | null
 
 const newId = (prefix: string) => `${prefix}_${globalThis.crypto.randomUUID()}`
+
+function ResumeStage({
+  api,
+  project,
+  onOpen,
+  onPreview,
+}: {
+  api: KanvasApi
+  project: Project
+  onOpen: (boardId: Id) => void
+  onPreview: () => void
+}) {
+  const t = useT()
+  const [board, setBoard] = useState<{ id: Id; snapshot: BoardSnapshot } | null>(null)
+
+  useEffect(() => {
+    let live = true
+    api.boards
+      .list(project.id)
+      .then((bs) => (bs[0] ? api.boards.get(bs[0].id) : null))
+      .then((b) => live && b && setBoard({ id: b.id, snapshot: b.snapshot }))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [api, project.id, project.updatedAt])
+
+  const open = async (e?: { metaKey?: boolean; ctrlKey?: boolean }) => {
+    const newTab = !!(e && (e.metaKey || e.ctrlKey))
+    const id = board?.id ?? (await api.boards.list(project.id))[0]?.id
+    if (!id) return
+    if (newTab) window.open(boardPath(id), '_blank', 'noopener')
+    else onOpen(id)
+  }
+
+  const percent = Math.round(project.progress * 100)
+  const nodes = board?.snapshot.nodes.length ?? 0
+  const boxes = board?.snapshot.clusters.length ?? 0
+
+  return (
+    <div className="resume-card">
+      <button type="button" id="dashboard-resume-open" className="resume-main" onClick={(e) => void open(e)}>
+        <div className="resume-copy">
+          <div className="resume-eyebrow">
+            <span className="resume-dot" aria-hidden="true" />
+            <span>{t('dashboard.resume.eyebrow')}</span>
+            <span className={`proj-chip is-${project.type}`}>
+              {project.type === 'study' ? t('dashboard.project.study') : t('dashboard.project.work')}
+            </span>
+          </div>
+
+          <h2 className="resume-title">{project.name}</h2>
+
+          <div className="resume-stats">
+            <div className="resume-ring">
+              <MasteryRing percent={percent} type={project.type} />
+              <span>{t(project.type === 'study' ? 'dashboard.project.covered' : 'dashboard.project.done', { percent })}</span>
+            </div>
+            {board && (nodes > 0 || boxes > 0) && (
+              <span className="resume-mono">
+                {[t('preview.boxes', { count: boxes }), t('preview.nodes', { count: nodes })].join(' · ')}
+              </span>
+            )}
+            <span className="resume-time">{t('dashboard.time.edited', { when: agoLabel(t, project.updatedAt) })}</span>
+          </div>
+
+          <div className="resume-cta-row">
+            <span className="resume-cta">
+              <span>{t('dashboard.resume.cta')}</span>
+              <IconArrowUpRight />
+            </span>
+          </div>
+        </div>
+
+        <div className="resume-map-wrap">
+          <MapConstellation snapshot={board?.snapshot ?? null} url={project.thumbnailUrl} width={340} height={190} />
+        </div>
+      </button>
+
+      <button type="button" className="resume-preview-btn" onClick={onPreview}>
+        {t('preview.menu')}
+      </button>
+    </div>
+  )
+}
 
 export function Dashboard({ api, onOpenBoard }: { api: KanvasApi; onOpenBoard: (boardId: Id, nodeId?: Id) => void }) {
   const t = useT()
@@ -52,6 +163,8 @@ export function Dashboard({ api, onOpenBoard }: { api: KanvasApi; onOpenBoard: (
   const [error, setError] = useState<StringKey | null>(null)
   const [dialog, setDialog] = useState<DialogState>(null)
   const [hint, setHint] = useState<{ id: Id | 'root'; zone: DropZone } | null>(null)
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
+  const [layout, setLayout] = useState<LayoutMode>('grid')
   const drag = useRef<Drag>(null)
   const searchable = useMemo(() => [...projects, ...shared], [projects, shared])
   const index = useBoardIndex(api, searchable)
@@ -83,12 +196,18 @@ export function Dashboard({ api, onOpenBoard }: { api: KanvasApi; onOpenBoard: (
       setLoaded(true)
     }
   }, [api, workspace, viewKey])
-  useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    void load()
+  }, [load])
 
   /** Run a change, report failures, and refresh. */
   const act = async (fn: () => Promise<unknown>) => {
     setError(null)
-    try { await fn() } catch (e) { setError(apiErrorKey(e)) }
+    try {
+      await fn()
+    } catch (e) {
+      setError(apiErrorKey(e))
+    }
     await load()
   }
 
@@ -100,8 +219,13 @@ export function Dashboard({ api, onOpenBoard }: { api: KanvasApi; onOpenBoard: (
   const countIn = (id: Id) => projects.filter((p) => p.folderId === id).length + folders.filter((f) => f.parentId === id).length
 
   // ---- drag and drop
-  const startDrag = (type: 'folder' | 'project', id: Id) => () => { drag.current = { type, id } }
-  const endDrag = () => { drag.current = null; setHint(null) }
+  const startDrag = (type: 'folder' | 'project', id: Id) => () => {
+    drag.current = { type, id }
+  }
+  const endDrag = () => {
+    drag.current = null
+    setHint(null)
+  }
 
   const dropOnFolder = (targetId: Id | null, zone: DropZone) => {
     const d = drag.current
@@ -114,7 +238,11 @@ export function Dashboard({ api, onOpenBoard }: { api: KanvasApi; onOpenBoard: (
       void act(() => api.folders.update(d.id, { parentId: null, order: Math.max(-1, ...top.map((f) => f.order)) + 1 }))
     } else {
       const plan = planFolderDrop(folders, d.id, targetId, zone)
-      if (plan?.length) void act(async () => { for (const u of plan) await api.folders.update(u.id, { parentId: u.parentId, order: u.order }) })
+      if (plan?.length) {
+        void act(async () => {
+          for (const u of plan) await api.folders.update(u.id, { parentId: u.parentId, order: u.order })
+        })
+      }
     }
   }
   const over = (id: Id | 'root', allowZones: boolean) => (e: DragEvent<HTMLElement>) => {
@@ -126,25 +254,37 @@ export function Dashboard({ api, onOpenBoard }: { api: KanvasApi; onOpenBoard: (
   }
 
   // ---- rows
-  const renderNode = (n: FolderNode) => (
-    <li key={n.folder.id}>
-      <div
-        className={`nav-row${view.kind === 'folder' && view.id === n.folder.id ? ' active' : ''}${hint?.id === n.folder.id ? ` drop-${hint.zone}` : ''}`}
-        style={{ paddingLeft: 10 + n.depth * 14 }}
-        draggable
-        onDragStart={startDrag('folder', n.folder.id)}
-        onDragEnd={endDrag}
-        onDragOver={over(n.folder.id, true)}
-        onDragLeave={() => setHint(null)}
-        onDrop={(e) => { e.preventDefault(); dropOnFolder(n.folder.id, hint?.id === n.folder.id ? hint.zone : 'inside') }}
-        onContextMenu={ctx.onContextMenu({ kind: 'folder', folder: n.folder })}
-        onKeyDown={ctx.onKeyDown({ kind: 'folder', folder: n.folder })}
-      >
-        <button type="button" onClick={() => setView({ kind: 'folder', id: n.folder.id })}>📁 {n.folder.name}</button>
-      </div>
-      {n.children.length > 0 && <ul>{n.children.map(renderNode)}</ul>}
-    </li>
-  )
+  const renderNode = (n: FolderNode) => {
+    const cnt = countIn(n.folder.id)
+    return (
+      <li key={n.folder.id}>
+        <div
+          className={`nav-row${view.kind === 'folder' && view.id === n.folder.id ? ' active' : ''}${hint?.id === n.folder.id ? ` drop-${hint.zone}` : ''}`}
+          style={{ paddingLeft: 10 + n.depth * 14 }}
+          draggable
+          onDragStart={startDrag('folder', n.folder.id)}
+          onDragEnd={endDrag}
+          onDragOver={over(n.folder.id, true)}
+          onDragLeave={() => setHint(null)}
+          onDrop={(e) => {
+            e.preventDefault()
+            dropOnFolder(n.folder.id, hint?.id === n.folder.id ? hint.zone : 'inside')
+          }}
+          onContextMenu={ctx.onContextMenu({ kind: 'folder', folder: n.folder })}
+          onKeyDown={ctx.onKeyDown({ kind: 'folder', folder: n.folder })}
+        >
+          <button type="button" onClick={() => setView({ kind: 'folder', id: n.folder.id })}>
+            <span className="nav-label">
+              <IconFolder />
+              <span>{n.folder.name}</span>
+            </span>
+            {cnt > 0 && <span className="nav-badge">{cnt}</span>}
+          </button>
+        </div>
+        {n.children.length > 0 && <ul>{n.children.map(renderNode)}</ul>}
+      </li>
+    )
+  }
 
   /** Grow the preview out of the project's card, like Quick Look. */
   const openPreview = (p: Project) => {
@@ -158,10 +298,14 @@ export function Dashboard({ api, onOpenBoard }: { api: KanvasApi; onOpenBoard: (
       const [src] = await api.boards.list(p.id)
       if (!src) return
       const snapshot = (await api.boards.get(src.id)).snapshot
-      const copy = await api.projects.create({ workspaceId: workspace.id, folderId: currentId, name: t('dashboard.project.templateCopyName', { name: p.name }), type: p.type })
+      const copy = await api.projects.create({
+        workspaceId: workspace.id,
+        folderId: currentId,
+        name: t('dashboard.project.templateCopyName', { name: p.name }),
+        type: p.type,
+      })
       const [dest] = await api.boards.list(copy.id)
       if (!dest) return
-      // Same submitOps path as the built-in templates; open even if seeding fails.
       await applyTemplate(api, boardTemplateBatch(snapshot, dest.id, session.user.id, newId))
       onOpenBoard(dest.id)
     })
@@ -171,8 +315,15 @@ export function Dashboard({ api, onOpenBoard }: { api: KanvasApi; onOpenBoard: (
     const out: CardAction[] = []
     if (view.kind === 'folder' || view.kind === 'shared') {
       out.push({ label: t('preview.menu'), run: () => openPreview(p) })
-      if (can(p.role, 'edit')) out.push({ label: p.pinned ? t('dashboard.project.unpin') : t('dashboard.project.pin'), run: () => void act(() => api.projects.update(p.id, { pinned: !p.pinned })) })
-      if (can(p.role, 'edit') && view.kind === 'folder') out.push({ label: t('dashboard.project.move'), run: () => setDialog({ kind: 'moveProject', project: p }) })
+      if (can(p.role, 'edit')) {
+        out.push({
+          label: p.pinned ? t('dashboard.project.unpin') : t('dashboard.project.pin'),
+          run: () => void act(() => api.projects.update(p.id, { pinned: !p.pinned })),
+        })
+      }
+      if (can(p.role, 'edit') && view.kind === 'folder') {
+        out.push({ label: t('dashboard.project.move'), run: () => setDialog({ kind: 'moveProject', project: p }) })
+      }
       if (workspace) out.push({ label: t('dashboard.project.saveAsTemplate'), run: () => void duplicateAsTemplate(p) })
       out.push({ label: t('dashboard.project.settings'), run: () => setDialog({ kind: 'settings', project: p }) })
       out.push({ label: t('dashboard.project.share'), run: () => setDialog({ kind: 'share', project: p }) })
@@ -187,29 +338,77 @@ export function Dashboard({ api, onOpenBoard }: { api: KanvasApi; onOpenBoard: (
   }
 
   const onRoot = view.kind === 'folder' && view.id === null
-  const pinned = pinnedProjects(projects)
-  const recent = recentProjects(projects, 4, pinned)
-  const upcoming = upcomingDates(projects, Date.now())
+  const matchesFilter = (p: Project) => typeFilter === 'all' || p.type === typeFilter
+
+  const mostRecentOverall = useMemo(() => recentProjects(projects, 1)[0] ?? null, [projects])
+  const pinned = useMemo(() => pinnedProjects(projects).filter(matchesFilter), [projects, typeFilter])
+  const upcoming = useMemo(() => upcomingDates(projects, Date.now()), [projects])
+
   const openProject = async (p: Project) => {
     const [b] = await api.boards.list(p.id)
     if (b) onOpenBoard(b.id)
   }
   const when = (days: number) =>
-    days < 0 ? t('dashboard.today.when.overdue', { count: -days }) : days === 0 ? t('dashboard.today.when.today') : days === 1 ? t('dashboard.today.when.tomorrow') : t('dashboard.today.when.inDays', { count: days })
+    days < 0
+      ? t('dashboard.today.when.overdue', { count: -days })
+      : days === 0
+        ? t('dashboard.today.when.today')
+        : days === 1
+          ? t('dashboard.today.when.tomorrow')
+          : t('dashboard.today.when.inDays', { count: days })
+
+  const activeView = view.kind === 'folder' || view.kind === 'shared'
   const card = (p: Project, key = p.id) => (
-    <ProjectCard key={key} api={api} project={p} draggable={view.kind === 'folder' && can(p.role, 'edit')} actions={projectActions(p)} onOpen={onOpenBoard} onDragStart={startDrag('project', p.id)} onDragEnd={endDrag} onContextMenu={ctx.onContextMenu({ kind: 'project', project: p })} onKeyDown={ctx.onKeyDown({ kind: 'project', project: p })} />
+    <ProjectCard
+      key={key}
+      api={api}
+      project={p}
+      layout={layout}
+      draggable={view.kind === 'folder' && can(p.role, 'edit')}
+      actions={projectActions(p)}
+      onOpen={onOpenBoard}
+      onPreview={activeView ? () => openPreview(p) : undefined}
+      onDragStart={startDrag('project', p.id)}
+      onDragEnd={endDrag}
+      onContextMenu={ctx.onContextMenu({ kind: 'project', project: p })}
+      onKeyDown={ctx.onKeyDown({ kind: 'project', project: p })}
+    />
   )
+
   const folderMenu = (f: Folder): MenuItem[] => {
-    if (view.kind !== 'folder') return [{ id: 'restore', label: t('common.restore'), onSelect: () => void act(() => api.folders.restore(f.id)) }]
-    const leave = () => { if (currentId === f.id) setView({ kind: 'folder', id: f.parentId }) }
+    if (view.kind !== 'folder') {
+      return [{ id: 'restore', label: t('common.restore'), onSelect: () => void act(() => api.folders.restore(f.id)) }]
+    }
+    const leave = () => {
+      if (currentId === f.id) setView({ kind: 'folder', id: f.parentId })
+    }
     return [
       { id: 'open', label: t('dashboard.menu.open'), onSelect: () => setView({ kind: 'folder', id: f.id }) },
       { id: 'rename', label: t('dashboard.folder.rename'), onSelect: () => setDialog({ kind: 'rename', folder: f }) },
       { id: 'move', label: t('dashboard.folder.move'), onSelect: () => setDialog({ kind: 'moveFolder', folder: f }) },
-      { id: 'archive', label: t('dashboard.folder.archive'), separatorBefore: true, onSelect: () => void act(async () => { await api.folders.archive(f.id); leave() }) },
-      { id: 'trash', label: t('dashboard.folder.trash'), danger: true, onSelect: () => void act(async () => { await api.folders.trash(f.id); leave() }) },
+      {
+        id: 'archive',
+        label: t('dashboard.folder.archive'),
+        separatorBefore: true,
+        onSelect: () =>
+          void act(async () => {
+            await api.folders.archive(f.id)
+            leave()
+          }),
+      },
+      {
+        id: 'trash',
+        label: t('dashboard.folder.trash'),
+        danger: true,
+        onSelect: () =>
+          void act(async () => {
+            await api.folders.trash(f.id)
+            leave()
+          }),
+      },
     ]
   }
+
   const menuItems = (target: CtxTarget): MenuItem[] => {
     if (target.kind === 'folder') return folderMenu(target.folder)
     if (target.kind === 'blank') {
@@ -219,166 +418,484 @@ export function Dashboard({ api, onOpenBoard }: { api: KanvasApi; onOpenBoard: (
       ]
     }
     const p = target.project
-    const acts = projectActions(p).map((a, i): MenuItem => ({ id: `a${i}`, label: a.label, danger: a.danger, onSelect: a.run, separatorBefore: !!a.danger || a.label === t('dashboard.project.archive') }))
-    const active = view.kind === 'folder' || view.kind === 'shared' // no opening archived or trashed projects
-    return [...(active ? [{ id: 'open', label: t('dashboard.menu.open'), onSelect: () => void openProject(p) }] : []), ...acts]
+    const acts = projectActions(p).map((a, i): MenuItem => ({
+      id: `a${i}`,
+      label: a.label,
+      danger: a.danger,
+      onSelect: a.run,
+      separatorBefore: !!a.danger || a.label === t('dashboard.project.archive'),
+    }))
+    return [...(activeView ? [{ id: 'open', label: t('dashboard.menu.open'), onSelect: () => void openProject(p) }] : []), ...acts]
   }
 
-  const shownProjects = view.kind === 'folder' ? here : view.kind === 'shared' ? shared : extra.projects
+  const rawProjects = view.kind === 'folder' ? here : view.kind === 'shared' ? shared : extra.projects
+  const shownProjects = useMemo(
+    () => [...rawProjects].filter(matchesFilter).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    [rawProjects, typeFilter],
+  )
   const shownFolders = view.kind === 'folder' ? subfolders : view.kind === 'shared' ? [] : extra.folders
-  const empty = loaded && !shownProjects.length && !shownFolders.length
+  const empty = loaded && !rawProjects.length && !shownFolders.length
+  const filteredEmpty = loaded && !empty && !shownProjects.length && !shownFolders.length
+
+  const previewCandidates = useMemo(() => {
+    const map = new Map<Id, Project>()
+    for (const p of [...projects, ...shared, ...extra.projects]) map.set(p.id, p)
+    return [...map.values()]
+  }, [projects, shared, extra.projects])
+
+  const userName = session?.user.name || session?.user.email?.split('@')[0] || ''
+  const userEmail = session?.user.email ?? ''
 
   return (
     <div className="dash">
       <aside className="dash-side">
-        <div className="brand"><img className="brand-logo" src={knotIcon} alt="" /><span>KNOT</span></div>
-        <nav aria-label={t('dashboard.nav.label')}>
+        <div className="brand-row">
+          <div className="brand">
+            <img className="brand-logo" src={knotIcon} alt="" />
+            <span className="brand-name">KNOT</span>
+          </div>
+          <ThemeSwitch />
+        </div>
+
+        {view.kind === 'folder' && (
+          <button
+            type="button"
+            id="dashboard-sidebar-new-project"
+            className="side-create-btn"
+            onClick={() => setDialog({ kind: 'newProject' })}
+          >
+            <IconPlus />
+            <span>{t('dashboard.newProject')}</span>
+          </button>
+        )}
+
+        <nav className="dash-nav" aria-label={t('dashboard.nav.label')}>
+          <div className="nav-group-label">{t('dashboard.nav.library')}</div>
           <div
             className={`nav-row${view.kind === 'folder' && view.id === null ? ' active' : ''}${hint?.id === 'root' ? ' drop-inside' : ''}`}
             onDragOver={over('root', false)}
             onDragLeave={() => setHint(null)}
-            onDrop={(e) => { e.preventDefault(); dropOnFolder(null, 'inside') }}
+            onDrop={(e) => {
+              e.preventDefault()
+              dropOnFolder(null, 'inside')
+            }}
           >
-            <button type="button" onClick={() => setView({ kind: 'folder', id: null })}>🗂 {t('dashboard.nav.all')}</button>
+            <button type="button" id="nav-all-projects" onClick={() => setView({ kind: 'folder', id: null })}>
+              <span className="nav-label">
+                <IconAtlas />
+                <span>{t('dashboard.nav.all')}</span>
+              </span>
+              <span className="nav-badge">{projects.length}</span>
+            </button>
           </div>
-          <ul>{tree.map(renderNode)}</ul>
-          <div className="nav-sep" />
+
           {shared.length > 0 && (
-            <div className={`nav-row${view.kind === 'shared' ? ' active' : ''}`}><button type="button" onClick={() => setView({ kind: 'shared' })}>👥 {t('dashboard.nav.shared')}</button></div>
+            <div className={`nav-row${view.kind === 'shared' ? ' active' : ''}`}>
+              <button type="button" id="nav-shared" onClick={() => setView({ kind: 'shared' })}>
+                <span className="nav-label">
+                  <IconShared />
+                  <span>{t('dashboard.nav.shared')}</span>
+                </span>
+                <span className="nav-badge">{shared.length}</span>
+              </button>
+            </div>
           )}
-          <div className={`nav-row${view.kind === 'archive' ? ' active' : ''}`}><button type="button" onClick={() => setView({ kind: 'archive' })}>🗄 {t('dashboard.nav.archive')}</button></div>
-          <div className={`nav-row${view.kind === 'trash' ? ' active' : ''}`}><button type="button" onClick={() => setView({ kind: 'trash' })}>🗑 {t('dashboard.nav.trash')}</button></div>
+
+          <div className="nav-group-head">
+            <span className="nav-group-label">{t('dashboard.nav.collections')}</span>
+            {view.kind === 'folder' && (
+              <button
+                type="button"
+                id="sidebar-new-folder"
+                className="nav-inline-add"
+                title={t('dashboard.newFolder')}
+                aria-label={t('dashboard.newFolder')}
+                onClick={() => setDialog({ kind: 'newFolder' })}
+              >
+                <IconPlus />
+              </button>
+            )}
+          </div>
+
+          {tree.length > 0 ? (
+            <ul className="folder-tree">{tree.map(renderNode)}</ul>
+          ) : (
+            <p className="nav-hint">{t('dashboard.folder.dropHint')}</p>
+          )}
+
+          <div className="nav-sep" />
+
+          <div className={`nav-row${view.kind === 'archive' ? ' active' : ''}`}>
+            <button type="button" id="nav-archive" onClick={() => setView({ kind: 'archive' })}>
+              <span className="nav-label">
+                <IconArchive />
+                <span>{t('dashboard.nav.archive')}</span>
+              </span>
+            </button>
+          </div>
+          <div className={`nav-row${view.kind === 'trash' ? ' active' : ''}`}>
+            <button type="button" id="nav-trash" onClick={() => setView({ kind: 'trash' })}>
+              <span className="nav-label">
+                <IconTrash />
+                <span>{t('dashboard.nav.trash')}</span>
+              </span>
+            </button>
+          </div>
         </nav>
-        <p className="nav-hint">{t('dashboard.folder.dropHint')}</p>
+
         <div className="side-foot">
-          <ThemeToggle />
-          <button type="button" className="ui-btn" title={t('profile.open')} onClick={() => navigate('/profile')}>{session?.user.email}</button>
-          <button type="button" className="ui-btn" disabled={busy} onClick={() => void signOut()}>{t('auth.signOut')}</button>
+          <button type="button" id="dashboard-open-profile" className="profile-dock" title={t('profile.open')} onClick={() => navigate('/profile')}>
+            <span className="profile-avatar">
+              {session?.user.avatarUrl ? <img src={session.user.avatarUrl} alt="" /> : initials(userName || userEmail)}
+            </span>
+            <span className="profile-meta">
+              <strong className="profile-name">{userName || userEmail}</strong>
+              {userName && <span className="profile-email">{userEmail}</span>}
+            </span>
+          </button>
+          <button
+            type="button"
+            id="dashboard-sign-out"
+            className="signout-icon-btn"
+            disabled={busy}
+            title={t('auth.signOut')}
+            aria-label={t('auth.signOut')}
+            onClick={() => void signOut()}
+          >
+            <IconSignOut />
+          </button>
         </div>
       </aside>
 
       <main className="dash-main" onContextMenu={view.kind === 'folder' ? ctx.onContextMenu({ kind: 'blank' }) : undefined}>
-        <header className="dash-head">
-          <div>
-            <h1>
-              {view.kind === 'archive' ? t('dashboard.nav.archive') : view.kind === 'trash' ? t('dashboard.nav.trash') : view.kind === 'shared' ? t('dashboard.nav.shared') : path.length ? path[path.length - 1].name : t('dashboard.title')}
-            </h1>
-            {view.kind === 'folder' && path.length > 0 && (
-              <nav className="crumbs" aria-label={t('dashboard.breadcrumb.label')}>
-                <button type="button" onClick={() => setView({ kind: 'folder', id: null })}>{t('dashboard.nav.all')}</button>
-                {path.slice(0, -1).map((f) => (
-                  <span key={f.id}> / <button type="button" onClick={() => setView({ kind: 'folder', id: f.id })}>{f.name}</button></span>
-                ))}
-              </nav>
-            )}
-            {loaded && <p className="count">{t('dashboard.projectCount', { count: shownProjects.length })}</p>}
-          </div>
-          <SearchBox docs={index.docs} loading={index.loading} onFirstUse={() => void index.ensure()} onPick={onOpenBoard} />
-          {view.kind === 'folder' && (
-            <div className="head-actions">
-              {currentId && (
-                <>
-                  <button type="button" className="ui-btn" onClick={() => setDialog({ kind: 'rename', folder: path[path.length - 1] })}>{t('dashboard.folder.rename')}</button>
-                  <button type="button" className="ui-btn" onClick={() => setDialog({ kind: 'moveFolder', folder: path[path.length - 1] })}>{t('dashboard.folder.move')}</button>
-                  <button type="button" className="ui-btn" onClick={() => void act(async () => { await api.folders.archive(currentId); setView({ kind: 'folder', id: path[path.length - 1].parentId }) })}>{t('dashboard.folder.archive')}</button>
-                  <button type="button" className="ui-btn" onClick={() => void act(async () => { await api.folders.trash(currentId); setView({ kind: 'folder', id: path[path.length - 1].parentId }) })}>{t('dashboard.folder.trash')}</button>
-                </>
+        <div className="dash-container">
+          <header className="dash-head">
+            <div className="dash-title-group">
+              {view.kind === 'folder' && path.length > 0 && (
+                <nav className="crumbs" aria-label={t('dashboard.breadcrumb.label')}>
+                  <button type="button" onClick={() => setView({ kind: 'folder', id: null })}>
+                    {t('dashboard.nav.all')}
+                  </button>
+                  {path.slice(0, -1).map((f) => (
+                    <span key={f.id}>
+                      {' / '}
+                      <button type="button" onClick={() => setView({ kind: 'folder', id: f.id })}>
+                        {f.name}
+                      </button>
+                    </span>
+                  ))}
+                </nav>
               )}
-              <button type="button" className="ui-btn" onClick={() => setDialog({ kind: 'newFolder' })}>{t('dashboard.newFolder')}</button>
-              <button type="button" className="ui-btn primary" onClick={() => setDialog({ kind: 'newProject' })}>{t('dashboard.newProject')}</button>
+              <div className="dash-title-row">
+                <h1>
+                  {view.kind === 'archive'
+                    ? t('dashboard.nav.archive')
+                    : view.kind === 'trash'
+                      ? t('dashboard.nav.trash')
+                      : view.kind === 'shared'
+                        ? t('dashboard.nav.shared')
+                        : path.length
+                          ? path[path.length - 1].name
+                          : t('dashboard.title')}
+                </h1>
+                {loaded && <span className="count-pill">{t('dashboard.projectCount', { count: shownProjects.length })}</span>}
+              </div>
+            </div>
+
+            <div className="dash-toolbar">
+              <SearchBox docs={index.docs} loading={index.loading} onFirstUse={() => void index.ensure()} onPick={onOpenBoard} />
+
+              {view.kind === 'folder' && (
+                <div className="head-actions">
+                  {currentId && (
+                    <>
+                      <button type="button" className="ui-btn" onClick={() => setDialog({ kind: 'rename', folder: path[path.length - 1] })}>
+                        {t('dashboard.folder.rename')}
+                      </button>
+                      <button type="button" className="ui-btn" onClick={() => setDialog({ kind: 'moveFolder', folder: path[path.length - 1] })}>
+                        {t('dashboard.folder.move')}
+                      </button>
+                      <button
+                        type="button"
+                        className="ui-btn"
+                        onClick={() =>
+                          void act(async () => {
+                            await api.folders.archive(currentId)
+                            setView({ kind: 'folder', id: path[path.length - 1].parentId })
+                          })
+                        }
+                      >
+                        {t('dashboard.folder.archive')}
+                      </button>
+                      <button
+                        type="button"
+                        className="ui-btn"
+                        onClick={() =>
+                          void act(async () => {
+                            await api.folders.trash(currentId)
+                            setView({ kind: 'folder', id: path[path.length - 1].parentId })
+                          })
+                        }
+                      >
+                        {t('dashboard.folder.trash')}
+                      </button>
+                    </>
+                  )}
+                  <button type="button" id="header-new-folder" className="ui-btn" onClick={() => setDialog({ kind: 'newFolder' })}>
+                    {t('dashboard.newFolder')}
+                  </button>
+                  <button type="button" id="header-new-project" className="ui-btn primary" onClick={() => setDialog({ kind: 'newProject' })}>
+                    <IconPlus />
+                    <span>{t('dashboard.newProject')}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </header>
+
+          {error && (
+            <div className="banner" role="alert">
+              <span>{t(error)}</span>
+              <button type="button" className="ui-icon-btn" aria-label={t('common.dismiss')} onClick={() => setError(null)}>
+                ×
+              </button>
             </div>
           )}
-        </header>
 
-        {error && (
-          <div className="banner" role="alert">
-            <span>{t(error)}</span>
-            <button type="button" className="ui-icon-btn" aria-label={t('common.dismiss')} onClick={() => setError(null)}>×</button>
-          </div>
-        )}
+          {!loaded && <p className="loading" role="status">{t('common.loading')}</p>}
 
-        {!loaded && <p className="loading" role="status">{t('common.loading')}</p>}
-        {empty && <p className="empty">{t(view.kind === 'archive' ? 'dashboard.empty.archive' : view.kind === 'trash' ? 'dashboard.empty.trash' : view.kind === 'shared' ? 'dashboard.empty.shared' : 'dashboard.empty')}</p>}
+          {/* Editorial stage on root: Continue Mapping + Upcoming Horizon */}
+          {onRoot && loaded && (mostRecentOverall || upcoming.length > 0) && (
+            <section className="stage-band" aria-label={t('dashboard.resume.eyebrow')}>
+              {mostRecentOverall && (
+                <ResumeStage
+                  api={api}
+                  project={mostRecentOverall}
+                  onOpen={onOpenBoard}
+                  onPreview={() => openPreview(mostRecentOverall)}
+                />
+              )}
 
-        {onRoot && loaded && (
-          <>
-            <section className="section" aria-labelledby="sec-today">
-              <h2 id="sec-today">{t('dashboard.section.today')}</h2>
-              {upcoming.length ? (
-                <ul className="today">
-                  {upcoming.slice(0, 5).map((u) => (
-                    <li key={`${u.project.id}-${u.kind}`}>
-                      <button type="button" onClick={() => void openProject(u.project)}>
-                        <span>{t(u.kind === 'exam' ? 'dashboard.today.exam' : 'dashboard.today.deadline', { name: u.project.name })}</span>
-                        <span className={u.days < 0 ? 'when late' : 'when'}>{when(u.days)}</span>
+              <div className="horizon-panel" aria-labelledby="sec-today">
+                <div className="horizon-head">
+                  <h2 id="sec-today">{t('dashboard.section.today')}</h2>
+                </div>
+                {upcoming.length ? (
+                  <ul className="today">
+                    {upcoming.slice(0, 5).map((u) => (
+                      <li key={`${u.project.id}-${u.kind}`}>
+                        <button type="button" onClick={() => void openProject(u.project)}>
+                          <span className="today-name">
+                            <i className={`today-dot is-${u.kind}`} aria-hidden="true" />
+                            <span>{t(u.kind === 'exam' ? 'dashboard.today.exam' : 'dashboard.today.deadline', { name: u.project.name })}</span>
+                          </span>
+                          <span className={u.days < 0 ? 'when late' : u.days <= 2 ? 'when soon' : 'when'}>{when(u.days)}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="horizon-calm">
+                    <p className="today-empty">{t('dashboard.today.empty')}</p>
+                    <div className="quick-starters">
+                      <span className="quick-starters-label">{t('dashboard.starter.heading')}</span>
+                      <div className="quick-starter-chips">
+                        <button
+                          type="button"
+                          onClick={() => setDialog({ kind: 'newProject', defaultType: 'study', defaultTemplate: 'studyGuide' })}
+                        >
+                          + {t('template.studyGuide')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDialog({ kind: 'newProject', defaultType: 'project', defaultTemplate: 'sprint' })}
+                        >
+                          + {t('template.sprint')}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* Empty state with 1-click template cards */}
+          {empty && (
+            <div className="empty-state">
+              <p className="empty-copy">
+                {t(
+                  view.kind === 'archive'
+                    ? 'dashboard.empty.archive'
+                    : view.kind === 'trash'
+                      ? 'dashboard.empty.trash'
+                      : view.kind === 'shared'
+                        ? 'dashboard.empty.shared'
+                        : 'dashboard.empty',
+                )}
+              </p>
+              {view.kind === 'folder' && (
+                <div className="starter-strip">
+                  <button
+                    type="button"
+                    className="starter-tile"
+                    onClick={() => setDialog({ kind: 'newProject', defaultType: 'study', defaultTemplate: BLANK })}
+                  >
+                    <strong>{t('template.blank')}</strong>
+                    <span>{t('dashboard.starter.blank.desc')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="starter-tile"
+                    onClick={() => setDialog({ kind: 'newProject', defaultType: 'study', defaultTemplate: 'studyGuide' })}
+                  >
+                    <strong>{t('template.studyGuide')}</strong>
+                    <span>{t('dashboard.starter.study.desc')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="starter-tile"
+                    onClick={() => setDialog({ kind: 'newProject', defaultType: 'project', defaultTemplate: 'sprint' })}
+                  >
+                    <strong>{t('template.sprint')}</strong>
+                    <span>{t('dashboard.starter.sprint.desc')}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Filter & View Switcher Bar */}
+          {loaded && !empty && (
+            <div className="filter-bar">
+              <div className="seg-tabs" role="tablist" aria-label={t('dashboard.dialog.type')}>
+                {(['all', 'study', 'project'] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="tab"
+                    aria-selected={typeFilter === k}
+                    className={typeFilter === k ? 'on' : ''}
+                    onClick={() => setTypeFilter(k)}
+                  >
+                    {t(k === 'all' ? 'dashboard.filter.all' : k === 'study' ? 'dashboard.filter.study' : 'dashboard.filter.work')}
+                  </button>
+                ))}
+              </div>
+
+              <div className="layout-switch" role="group" aria-label="View mode">
+                <button
+                  type="button"
+                  className={layout === 'grid' ? 'on' : ''}
+                  title={t('dashboard.layout.grid')}
+                  aria-label={t('dashboard.layout.grid')}
+                  aria-pressed={layout === 'grid'}
+                  onClick={() => setLayout('grid')}
+                >
+                  <IconGrid />
+                </button>
+                <button
+                  type="button"
+                  className={layout === 'list' ? 'on' : ''}
+                  title={t('dashboard.layout.list')}
+                  aria-label={t('dashboard.layout.list')}
+                  aria-pressed={layout === 'list'}
+                  onClick={() => setLayout('list')}
+                >
+                  <IconList />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {onRoot && loaded && pinned.length > 0 && (
+            <section className="section" aria-labelledby="sec-pinned">
+              <h2 id="sec-pinned">{t('dashboard.section.pinned')}</h2>
+              <div className={layout === 'list' ? 'list-stack' : 'grid'}>{pinned.map((p) => card(p, `pin-${p.id}`))}</div>
+            </section>
+          )}
+
+          {loaded && !empty && (
+            <section className="section" aria-labelledby="sec-all">
+              {onRoot && pinned.length > 0 && <h2 id="sec-all">{t('dashboard.section.all')}</h2>}
+
+              {shownFolders.length > 0 && (
+                <div className="folder-grid">
+                  {shownFolders.map((f) => (
+                    <div
+                      key={f.id}
+                      className={`folder-tile${hint?.id === f.id ? ' drop-inside' : ''}`}
+                      onDragOver={view.kind === 'folder' ? over(f.id, false) : undefined}
+                      onDragLeave={() => setHint(null)}
+                      onDrop={(e) => {
+                        e.preventDefault()
+                        dropOnFolder(f.id, 'inside')
+                      }}
+                      onContextMenu={ctx.onContextMenu({ kind: 'folder', folder: f })}
+                      onKeyDown={ctx.onKeyDown({ kind: 'folder', folder: f })}
+                    >
+                      <button type="button" onClick={() => view.kind === 'folder' && setView({ kind: 'folder', id: f.id })}>
+                        <span className="folder-tile-icon">
+                          <IconFolder />
+                        </span>
+                        <span className="folder-tile-copy">
+                          <strong>{f.name}</strong>
+                          <small>{t('dashboard.folder.itemCount', { count: countIn(f.id) })}</small>
+                        </span>
                       </button>
-                    </li>
+                      {view.kind !== 'folder' && (
+                        <button type="button" className="ui-btn" onClick={() => void act(() => api.folders.restore(f.id))}>
+                          {t('common.restore')}
+                        </button>
+                      )}
+                    </div>
                   ))}
-                </ul>
-              ) : (
-                <p className="today-empty">{t('dashboard.today.empty')}</p>
+                </div>
+              )}
+
+              {filteredEmpty && <p className="empty-filter">{t('dashboard.filter.empty')}</p>}
+
+              {shownProjects.length > 0 && (
+                <div className={layout === 'list' ? 'list-stack' : 'grid'}>{shownProjects.map((p) => card(p))}</div>
               )}
             </section>
-            {pinned.length > 0 && (
-              <section className="section" aria-labelledby="sec-pinned">
-                <h2 id="sec-pinned">{t('dashboard.section.pinned')}</h2>
-                <div className="grid">{pinned.map((p) => card(p, `pin-${p.id}`))}</div>
-              </section>
-            )}
-            {recent.length > 0 && (
-              <section className="section" aria-labelledby="sec-recent">
-                <h2 id="sec-recent">{t('dashboard.section.recent')}</h2>
-                <div className="grid">{recent.map((p) => card(p, `rec-${p.id}`))}</div>
-              </section>
-            )}
-          </>
-        )}
-
-        {onRoot && loaded && (pinned.length > 0 || recent.length > 0) && <h2 className="all-h">{t('dashboard.section.all')}</h2>}
-        <div className="grid">
-          {shownFolders.map((f) => (
-            <div
-              key={f.id}
-              className={`folder-tile${hint?.id === f.id ? ' drop-inside' : ''}`}
-              onDragOver={view.kind === 'folder' ? over(f.id, false) : undefined}
-              onDragLeave={() => setHint(null)}
-              onDrop={(e) => { e.preventDefault(); dropOnFolder(f.id, 'inside') }}
-              onContextMenu={ctx.onContextMenu({ kind: 'folder', folder: f })}
-              onKeyDown={ctx.onKeyDown({ kind: 'folder', folder: f })}
-            >
-              <button type="button" onClick={() => view.kind === 'folder' && setView({ kind: 'folder', id: f.id })}>
-                <span>📁 {f.name}</span>
-                <small>{t('dashboard.folder.itemCount', { count: countIn(f.id) })}</small>
-              </button>
-              {view.kind !== 'folder' && <button type="button" className="ui-btn" onClick={() => void act(() => api.folders.restore(f.id))}>{t('common.restore')}</button>}
-            </div>
-          ))}
-          {shownProjects.map((p) => card(p))}
+          )}
         </div>
       </main>
 
-      {preview && (() => {
-        const i = shownProjects.findIndex((p) => p.id === preview.projectId)
-        const current = shownProjects[i]
-        if (!current) return null
-        return (
-          <ExpandCard
-            key={current.id}
-            from={preview.from}
-            label={current.name}
-            onClose={() => setPreview(null)}
-            returnFocus={() => document.querySelector<HTMLElement>(`[data-project-id="${CSS.escape(current.id)}"] .card-main`)}
-            onPrev={i > 0 ? () => openPreview(shownProjects[i - 1]) : undefined}
-            onNext={i < shownProjects.length - 1 ? () => openPreview(shownProjects[i + 1]) : undefined}
-          >
-            <ProjectPreview api={api} project={current} onOpen={(boardId) => { setPreview(null); onOpenBoard(boardId) }} />
-          </ExpandCard>
-        )
-      })()}
+      {preview &&
+        (() => {
+          const list = shownProjects.length ? shownProjects : previewCandidates
+          const i = list.findIndex((p) => p.id === preview.projectId)
+          const current = list[i] ?? previewCandidates.find((p) => p.id === preview.projectId)
+          if (!current) return null
+          return (
+            <ExpandCard
+              key={current.id}
+              from={preview.from}
+              label={current.name}
+              onClose={() => setPreview(null)}
+              returnFocus={() => document.querySelector<HTMLElement>(`[data-project-id="${CSS.escape(current.id)}"] .card-main`)}
+              onPrev={i > 0 ? () => openPreview(list[i - 1]) : undefined}
+              onNext={i >= 0 && i < list.length - 1 ? () => openPreview(list[i + 1]) : undefined}
+            >
+              <ProjectPreview
+                api={api}
+                project={current}
+                onOpen={(boardId) => {
+                  setPreview(null)
+                  onOpenBoard(boardId)
+                }}
+              />
+            </ExpandCard>
+          )
+        })()}
       {ctx.menu && <ContextMenu x={ctx.menu.x} y={ctx.menu.y} label={t('dashboard.menu.label')} items={menuItems(ctx.menu.target)} onClose={ctx.close} />}
 
       {dialog?.kind === 'newProject' && workspace && (
         <NewProjectDialog
+          initialType={dialog.defaultType}
+          initialTemplate={dialog.defaultTemplate}
           onClose={() => setDialog(null)}
           onSubmit={(input, templateId) => {
             setDialog(null)
@@ -387,7 +904,6 @@ export function Dashboard({ api, onOpenBoard }: { api: KanvasApi; onOpenBoard: (
               const [b] = await api.boards.list(p.id)
               if (!b) return
               const tpl = templateId === BLANK ? null : TEMPLATES.find((x) => x.id === templateId)
-              // Open the board even if the template could not be saved: an empty board beats a stuck dialog.
               if (tpl && session) await applyTemplate(api, templateBatch(tpl, b.id, session.user.id, newId, t))
               onOpenBoard(b.id)
             })
@@ -399,7 +915,10 @@ export function Dashboard({ api, onOpenBoard }: { api: KanvasApi; onOpenBoard: (
           title={t('dashboard.dialog.newFolder')}
           submitLabel={t('common.create')}
           onClose={() => setDialog(null)}
-          onSubmit={(name) => { setDialog(null); void act(() => api.folders.create({ workspaceId: workspace.id, parentId: currentId, name })) }}
+          onSubmit={(name) => {
+            setDialog(null)
+            void act(() => api.folders.create({ workspaceId: workspace.id, parentId: currentId, name }))
+          }}
         />
       )}
       {dialog?.kind === 'moveProject' && (
@@ -408,7 +927,11 @@ export function Dashboard({ api, onOpenBoard }: { api: KanvasApi; onOpenBoard: (
           options={folderOptions(folders, t('dashboard.dialog.moveTop'))}
           current={dialog.project.folderId}
           onClose={() => setDialog(null)}
-          onPick={(target) => { const id = dialog.project.id; setDialog(null); void act(() => api.projects.update(id, { folderId: target })) }}
+          onPick={(target) => {
+            const id = dialog.project.id
+            setDialog(null)
+            void act(() => api.projects.update(id, { folderId: target }))
+          }}
         />
       )}
       {dialog?.kind === 'moveFolder' && (
@@ -440,7 +963,11 @@ export function Dashboard({ api, onOpenBoard }: { api: KanvasApi; onOpenBoard: (
           initial={dialog.folder.name}
           submitLabel={t('common.rename')}
           onClose={() => setDialog(null)}
-          onSubmit={(name) => { const id = dialog.folder.id; setDialog(null); void act(() => api.folders.update(id, { name })) }}
+          onSubmit={(name) => {
+            const id = dialog.folder.id
+            setDialog(null)
+            void act(() => api.folders.update(id, { name }))
+          }}
         />
       )}
     </div>

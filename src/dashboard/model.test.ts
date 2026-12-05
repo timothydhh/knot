@@ -53,10 +53,11 @@ describe('planFolderDrop', () => {
 })
 
 describe('thumbnail', () => {
-  it('scales everything into the frame', () => {
+  it('scales everything into the frame including edge links', () => {
     const t = thumbnail(sampleBoard, 200, 120)
     expect(t.boxes.length).toBe(2)
     expect(t.dots.length).toBe(3)
+    expect(t.edges.length).toBe(sampleBoard.edges.length)
     for (const b of t.boxes) {
       expect(b.x).toBeGreaterThanOrEqual(0)
       expect(b.x + b.w).toBeLessThanOrEqual(200.001)
@@ -64,7 +65,9 @@ describe('thumbnail', () => {
     }
   })
   it('handles an empty board', () => {
-    expect(thumbnail({ clusters: [], nodes: [], edges: [] }).boxes).toEqual([])
+    const empty = thumbnail({ clusters: [], nodes: [], edges: [] })
+    expect(empty.boxes).toEqual([])
+    expect(empty.edges).toEqual([])
   })
 })
 
