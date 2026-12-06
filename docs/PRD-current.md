@@ -635,14 +635,14 @@ Appendices: A Lean Canvas, B prototype screens and demo link, C full competitor 
 | Quarter | Product | Business |
 |---|---|---|
 | Q4 2026 | Prototype (current) | Proposal, preliminary round |
-| Q1 2027 | Staged proposals, skeleton map, exam scope selector; answer event log for the pilot | Finals; pilot set-up with BINUS STEM classes |
-| Q2 2027 | Guided Build, Reveal mode, more quiz formats + past-paper bank, time-based spaced repetition, opt-in exam reminder | BINUS pilot through UTS/UAS |
+| Q1 2027 | Staged proposals, skeleton map, Guided Build, exam scope selector, fork; answer event log for the pilot | Finals; pilot set-up with BINUS STEM classes |
+| Q2 2027 | Gap Check, Reveal mode, teach mode, more quiz formats + past-paper bank, time-based spaced repetition, opt-in exam reminder | BINUS pilot through UTS/UAS |
 | Q3 2027 | Public launch, **Free plan only** | New semester and orientation; ambassadors |
-| Q4 2027 | Gap Check, teach mode, fork; payments, Exam Pass, Pro, Group, gift cards; permanent and account deletion, privacy notice, PSE registration | First revenue |
+| Q4 2027 | Payments, Exam Pass, Pro, Group, gift cards; permanent and account deletion, privacy notice, PSE registration | First revenue |
 | Q1 2028 | Classroom / YouTube / Drive import, phone review mode, accessibility | Referral programme |
 | H2 2028 | Creator marketplace, predictive learning (§12.3) | University licences with insights; Southeast Asia |
 
-Teach mode, fork and Gap Check moved from Q2 to Q4 2027 to keep the pilot quarter realistic. Compliance work (deletion, privacy notice, PSE) moved after launch by EDO's decision; launch is free-only, so nothing is charged before payments exist. **Risk to review:** UU PDP expects a privacy notice whenever personal data is collected, so a short notice at sign-up from launch day is still advisable.
+Exam tools, active-learning tools and group-study features are all ready by the Q3 launch, spread over Q1–Q2 (EDO, revised answer). The Group plan's price waits for payments in Q4. Compliance work (deletion, privacy notice, PSE) moved after launch by EDO's decision; launch is free-only, so nothing is charged before payments exist. **Risk to review:** UU PDP expects a privacy notice whenever personal data is collected, so a short notice at sign-up from launch day is still advisable.
 
 **Overall operating break-even (recount, replaces ~35 / ~100):** monthly costs ≈ Rp5.0M = hosting and database Rp1.2M + admin and tools ≈ Rp0.8M (estimate: freelance accounting, tools, bank fees) + marketing Rp3M. Contribution per paying user Rp39k (worst case, 3× output rule) to Rp45k (typical), after own AI, AI of ~24 free users (4% conversion) and 3% fees. **Break-even ≈ 110–130 paying users; use ~130** (≈ 3,200 total users). With the deck cache (§8.7) ≈ 93. **The Lean Canvas break-even line must be updated to "~130 paying users covers all monthly operating costs incl. Rp3M marketing".**
 
