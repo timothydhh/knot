@@ -603,6 +603,48 @@ export function Dashboard({ api, onOpenBoard }: { api: KanvasApi; onOpenBoard: (
             </div>
 
             <div className="dash-toolbar">
+              {/* Type filter and grid/list switch sit left of the search box. */}
+              {loaded && !empty && (
+                <div className="dash-filters">
+                  <div className="seg-tabs" role="tablist" aria-label={t('dashboard.dialog.type')}>
+                {(['all', 'study', 'project'] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="tab"
+                    aria-selected={typeFilter === k}
+                    className={typeFilter === k ? 'on' : ''}
+                    onClick={() => setTypeFilter(k)}
+                  >
+                    {t(k === 'all' ? 'dashboard.filter.all' : k === 'study' ? 'dashboard.filter.study' : 'dashboard.filter.work')}
+                  </button>
+                ))}
+              </div>
+
+              <div className="layout-switch" role="group" aria-label="View mode">
+                <button
+                  type="button"
+                  className={layout === 'grid' ? 'on' : ''}
+                  title={t('dashboard.layout.grid')}
+                  aria-label={t('dashboard.layout.grid')}
+                  aria-pressed={layout === 'grid'}
+                  onClick={() => setLayout('grid')}
+                >
+                  <IconGrid />
+                </button>
+                <button
+                  type="button"
+                  className={layout === 'list' ? 'on' : ''}
+                  title={t('dashboard.layout.list')}
+                  aria-label={t('dashboard.layout.list')}
+                  aria-pressed={layout === 'list'}
+                  onClick={() => setLayout('list')}
+                >
+                  <IconList />
+                </button>
+              </div>
+                </div>
+              )}
               <SearchBox docs={index.docs} loading={index.loading} onFirstUse={() => void index.ensure()} onPick={onOpenBoard} />
 
               {view.kind === 'folder' && (
@@ -765,48 +807,6 @@ export function Dashboard({ api, onOpenBoard }: { api: KanvasApi; onOpenBoard: (
             </div>
           )}
 
-          {/* Filter & View Switcher Bar */}
-          {loaded && !empty && (
-            <div className="filter-bar">
-              <div className="seg-tabs" role="tablist" aria-label={t('dashboard.dialog.type')}>
-                {(['all', 'study', 'project'] as const).map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    role="tab"
-                    aria-selected={typeFilter === k}
-                    className={typeFilter === k ? 'on' : ''}
-                    onClick={() => setTypeFilter(k)}
-                  >
-                    {t(k === 'all' ? 'dashboard.filter.all' : k === 'study' ? 'dashboard.filter.study' : 'dashboard.filter.work')}
-                  </button>
-                ))}
-              </div>
-
-              <div className="layout-switch" role="group" aria-label="View mode">
-                <button
-                  type="button"
-                  className={layout === 'grid' ? 'on' : ''}
-                  title={t('dashboard.layout.grid')}
-                  aria-label={t('dashboard.layout.grid')}
-                  aria-pressed={layout === 'grid'}
-                  onClick={() => setLayout('grid')}
-                >
-                  <IconGrid />
-                </button>
-                <button
-                  type="button"
-                  className={layout === 'list' ? 'on' : ''}
-                  title={t('dashboard.layout.list')}
-                  aria-label={t('dashboard.layout.list')}
-                  aria-pressed={layout === 'list'}
-                  onClick={() => setLayout('list')}
-                >
-                  <IconList />
-                </button>
-              </div>
-            </div>
-          )}
 
           {onRoot && loaded && pinned.length > 0 && (
             <section className="section" aria-labelledby="sec-pinned">

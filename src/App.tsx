@@ -6,6 +6,7 @@ import { isTyping, useCanvasCamera, type Bounds } from './useCanvasCamera'
 import { FlashcardDeck } from './flashcards/FlashcardDeck'
 import { cardsFor, type Flashcard } from './flashcards/deck'
 import { pagesForNode } from './flashcards/slidePages'
+import { navigate } from './app/router'
 import RadialWheel, { type WheelChoice, type WheelTarget } from './RadialWheel'
 import SubCanvas, { layoutItems } from './SubCanvas'
 import NodeBrief, { type Connection, type SpawnKind } from './NodeBrief'
@@ -1994,10 +1995,10 @@ function BoardCanvas({ store, progressStore, team, initialComments, canEdit, foc
         )}
 
         <header className="hud-top">
-          <div className="brand panel">
+          <button type="button" className="brand panel brand-home" onClick={() => navigate('/')} title="Back to your projects" aria-label="KNOT: back to your projects">
             <img className="brand-logo" src={knotIcon} alt="" />
             <span className="brand-name">KNOT</span>
-          </div>
+          </button>
           <button className="coverage panel" onClick={() => setShowCoverage((v) => !v)}>
             <svg width="34" height="34" viewBox="0 0 36 36" className="ring">
               <circle cx="18" cy="18" r="15" className="ring-track" />
@@ -2008,7 +2009,7 @@ function BoardCanvas({ store, progressStore, team, initialComments, canEdit, foc
             </svg>
             <span className="coverage-text">
               <strong>{coverage.total}% covered</strong>
-              <small>of this syllabus · {layerLabel.toLowerCase()}</small>
+              <small>{layerLabel}</small>
             </span>
           </button>
           <div className="hud-actions">
@@ -2038,11 +2039,16 @@ function BoardCanvas({ store, progressStore, team, initialComments, canEdit, foc
               <button className={boardView === 'list' ? 'is-active' : ''} onClick={() => setBoardView('list')}>List</button>
               <button className={boardView === 'timeline' ? 'is-active' : ''} onClick={() => setBoardView('timeline')}>Timeline</button>
             </div>
-            <button className="btn btn-primary panel" onClick={continueLearning}>🧭 Continue learning</button>
-            <button className="btn panel review-btn" onClick={() => setShowReview((v) => !v)} aria-pressed={showReview}>
-              🔁 Review{dueForReview.length > 0 ? ` · ${dueForReview.length}` : ''}
+            <button className="btn btn-primary panel continue-btn" onClick={continueLearning} title="Continue learning">
+              <span aria-hidden>🧭</span>
+              <span className="btn-label">Continue<span className="btn-label-long"> learning</span></span>
             </button>
-            <div className="segmented panel">
+            <button className="btn panel review-btn" onClick={() => setShowReview((v) => !v)} aria-pressed={showReview} title="Review queue">
+              <span aria-hidden>🔁</span>
+              <span className="btn-label">Review</span>
+              {dueForReview.length > 0 && <span className="count-badge">{dueForReview.length}</span>}
+            </button>
+            <div className="segmented panel" role="group" aria-label="Layer">
               <button className={layer === 'personal' ? 'is-active' : ''} onClick={() => setLayer('personal')}>Personal</button>
               <button className={layer === 'team' ? 'is-active' : ''} onClick={() => setLayer('team')}>Team</button>
             </div>
@@ -2191,7 +2197,7 @@ function BoardCanvas({ store, progressStore, team, initialComments, canEdit, foc
             className="btn wheel-btn panel"
             onClick={(e) => openWheelAt(e.clientX, e.clientY - 160, 'click')}
           >
-            🎒 Wheel
+            <span aria-hidden>🎒</span> Wheel
           </button>
           <ZoomControls
             scale={camera.scale}

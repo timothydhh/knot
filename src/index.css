@@ -750,3 +750,60 @@ kbd {
 .brief-edit:focus { outline: none; border-color: var(--indigo); }
 .brief-edit-takeaway { font-weight: 600; }
 .brief-ask-ai { margin: 4px 0 12px; }
+
+/* ---------- Top and bottom bar polish ----------
+   One height (40px) for every control, one radius, one gap, labels on a single line, so nothing wraps
+   or changes size when a count appears or when switching Personal / Team. */
+.hud-top, .hud-bottom { --hud-h: 40px; gap: 10px; }
+.hud-top > *, .hud-actions > *, .hud-bottom > * { flex-shrink: 0; }
+.hud-top .brand, .hud-top .coverage, .hud-top .search-btn, .hud-top .btn, .hud-top .segmented,
+.hud-bottom .hints, .hud-bottom .btn, .hud-bottom .zoom {
+  box-sizing: border-box; height: var(--hud-h); border-radius: 12px; white-space: nowrap;
+}
+.hud-top .coverage { margin-left: 0; }
+.hud-actions { gap: 8px; min-width: 0; }
+.hud-top .btn { padding: 0 14px; gap: 7px; font-size: 13px; }
+.hud-top .segmented { padding: 3px; align-items: stretch; margin-left: 0; }
+.hud-top .segmented button { padding: 0 12px; display: inline-flex; align-items: center; }
+
+/* KNOT logo: a button back to the dashboard. */
+.brand-home { cursor: pointer; font: inherit; font-weight: 800; color: inherit; padding: 0 14px; transition: border-color 0.15s ease, transform 0.08s ease; }
+.brand-home:hover { border-color: var(--border-strong); }
+.brand-home:active { transform: scale(0.97); }
+
+/* Progress ring: two short single lines. */
+.hud-top .coverage { padding: 0 14px 0 6px; gap: 8px; }
+.hud-top .coverage .ring { width: 28px; height: 28px; }
+.coverage-text strong, .coverage-text small { white-space: nowrap; }
+.coverage-text strong { font-size: 13px; }
+.coverage-text small { font-size: 10.5px; }
+
+/* Search: never squeezed into "Sea". */
+.hud-top .search-btn { padding: 0 12px; gap: 8px; min-width: max-content; }
+
+/* Review count as a badge, not text that changes the button's width. */
+.count-badge {
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; background: var(--accent); color: var(--accent-fg);
+}
+
+/* Bottom bar: same height as the top. */
+.hud-bottom .hints { padding: 0 14px; flex-wrap: nowrap; }
+.hud-bottom .wheel-btn { padding: 0 16px; gap: 7px; }
+.hud-bottom .zoom { padding: 4px; }
+.hud-bottom .zoom button { height: 30px; }
+
+/* Canvas filter row lines up with the brand's left edge, just under the top bar. */
+.filter-bar { top: 66px; left: 16px; }
+
+/* Narrower screens: shorter labels before anything can overlap. */
+@media (max-width: 1500px) { .btn-label-long { display: none; } }
+@media (max-width: 1400px) {
+  .coverage-text small { display: none; }
+  .hud-top .segmented button { padding: 0 9px; }
+  .hud-top .share-btn .share-btn-label { display: none; }
+}
+@media (max-width: 1320px) { .hud-top .search-label { display: none; } }
+@media (max-width: 1200px) { .hud-top .continue-btn .btn-label, .hud-top .review-btn .btn-label { display: none; } }
+@media (max-width: 1100px) { .hud-top .brand-name { display: none; } }
