@@ -650,3 +650,10 @@ Exam tools, active-learning tools and group-study features are all ready by the 
 
 **Checked for Section 6:** front end React + TypeScript + Vite + ELK layout; API Hono + Zod on Node (Render, Singapore); Supabase (Postgres + RLS, Auth, Storage, Realtime); file reading with pdf.js and fflate; model adapters for Anthropic and OpenAI (`ai/gateway.ts`); CI runs lint, 147 test files (≈ 1,400 tests) and build; staging deploys to Fly.io. Note: `DEFAULT_MODEL` in `ai/gateway.ts` is `claude-opus-5-5`; production sets `AI_MODEL=anthropic:claude-haiku-5-5` in `render.yaml`. If that variable is ever missing, AI cost rises about 40×; consider making Haiku the code default.
 
+### 12.9 Full proposal draft (6 Dec)
+
+- Proposal trimmed from 13 to about 10 pages (≈ 4,600 words + 7 figures/tables), with the executive summary and Section 4 (UX and wireframes) added. Section 1 gains 1.2.5 (group study); the problem statement now covers it.
+- Study cases use one persona, Raka (Electrical Engineering, semester 3), in three situations: exam preparation under cognitive load, stuck on one concept (selects only it and expands), and group study. Figure 5.1 (data flow) dropped; Figure 6.1 (architecture) covers it.
+- Section 4 describes the real layout: canvas with retractable toolbar, floating assistant window, presence avatars and share; proposals as ghost cards (`ProposalLayer`); node brief with source chips, AI-added label, expansions and comments; review queue panel; radial wheel with Slides, Flashcards, Diagrams, Notes, Brief & AI (`RadialWheel`).
+- Appendices: A Lean Canvas, B prototype (link, video, judge demo account, hi-fi screens), C full comparison, D survey, E cost and break-even, F AI evaluation results (run `npm run eval` on the real model), G pilot design, H data protection measures.
+
