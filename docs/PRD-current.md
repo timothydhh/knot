@@ -617,3 +617,14 @@ Appendices: A Lean Canvas, B prototype screens and demo link, C full competitor 
 - New on `main`, not in the proposal: flashcards next to the wheel with a demo deck and no AI (#231); licence now CC BY-NC-ND 4.0 (#232), which can support the IP part of proposal Section 6.
 - **Risk for judging:** since #227, accounts created after `AI_TRIAL_USERS_SINCE` get `AI_TRIAL_JOBS` (default 1) AI runs in total. A judge who signs up to try the live prototype gets one generation. **Decision (6 Dec, EDO):** raise `AI_TRIAL_JOBS` to **10** in the Render dashboard for the judging period (worst case ≈ Rp500 per new account), then set it back to 1. `render.yaml` still says `"1"`, so a Blueprint sync would reset the dashboard value: check it after any sync, or change `render.yaml` too if the period runs long.
 
+### 12.7 Data plan (proposal Section 5), checked on `main`
+
+- **Storage:** 21 tables, all with row-level security. `user_node_progress` is readable only by its owner (`progress_own`); files belong to a project and follow project roles; tutor chats (`conversations`, `messages`) are per user; BYOK keys are stored encrypted (`provider_connections`). User rows cascade on account removal (27 `on delete cascade`).
+- **What reaches AI providers:** per-request context only. Anthropic for model calls, the embeddings provider (OpenAI) for search vectors. Both state API data is not used for training by default and is kept up to about 30 days for abuse monitoring (checked 6 Dec 2026; Anthropic API and data retention docs, OpenAI "Your data" guide).
+- **Embeddings** are cached in server memory only (`ai/embed/vectors.ts`, LRU); nothing is persisted yet.
+- **`ai_jobs`** keeps usage, cost, latency and the proposal outcome (accept / ignore), not prompts.
+- **Gap:** projects and folders have trash / restore (`projects/routes.ts`), but there is **no permanent delete and no account deletion**. Decision (6 Dec, EDO): proposal says both come before public launch; add to the roadmap (proposal 6.2).
+- **Retention decision (EDO):** keep data while the account exists, delete it with the account, and delete accounts inactive for 5 years. Not built.
+- **Consent decision (EDO):** opt-out for aggregated university insights, as in §11.9; ≥ 5 students per figure, no users under 18, privacy notice at sign-up. Notice and opt-out switch not built.
+- `user_node_progress.next_review_at` exists but the review queue does not use it (see §12.2).
+
