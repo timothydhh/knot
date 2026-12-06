@@ -686,3 +686,5 @@ Exam tools, active-learning tools and group-study features are all ready by the 
 - Executive Summary now carries the survey's three headline numbers (86% switch apps, 67% struggle to re-find AI explanations, 69% got wrong or out-of-scope answers). 2.2.3 ties source citations to the survey's top worry (accuracy); 6.4 ties "AI supports, not replaces" to the survey's fear of dependence.
 - Trimmed 1.1, 1.2.1–1.2.3, 1.3, 1.4, 2.2.5, 2.4, 5.3, 6.3; roadmap Q1 2027 shortened to "full working version of the study loop" plus the planned features.
 - Checks: every appendix A–H is referenced from the main text; no leftover survey placeholders or running-product claims; break-even (~130), pilot (Q2 2027) and survey figures match across summary, sections and appendices.
+
+- **Roadmap figure (6 Dec):** the 6.2 table is replaced by Figure 6.2 (`figure-6-2-roadmap.png/.svg`), drawn in the cover template style (blue #2563eb → violet #7c3aed, numbered pills, Product and Business lanes). Same content as the table.
