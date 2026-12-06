@@ -628,3 +628,25 @@ Appendices: A Lean Canvas, B prototype screens and demo link, C full competitor 
 - **Consent decision (EDO):** opt-out for aggregated university insights, as in §11.9; ≥ 5 students per figure, no users under 18, privacy notice at sign-up. Notice and opt-out switch not built.
 - `user_node_progress.next_review_at` exists but the review queue does not use it (see §12.2).
 
+### 12.8 Implementation plan (proposal Section 6), decisions of 6 Dec
+
+**Roadmap by quarter (EDO):**
+
+| Quarter | Product | Business |
+|---|---|---|
+| Q4 2026 | Prototype (current) | Proposal, preliminary round |
+| Q1 2027 | Staged proposals, skeleton map, exam scope selector; answer event log for the pilot | Finals; pilot set-up with BINUS STEM classes |
+| Q2 2027 | Guided Build, Reveal mode, more quiz formats + past-paper bank, time-based spaced repetition, opt-in exam reminder | BINUS pilot through UTS/UAS |
+| Q3 2027 | Public launch, **Free plan only** | New semester and orientation; ambassadors |
+| Q4 2027 | Gap Check, teach mode, fork; payments, Exam Pass, Pro, Group, gift cards; permanent and account deletion, privacy notice, PSE registration | First revenue |
+| Q1 2028 | Classroom / YouTube / Drive import, phone review mode, accessibility | Referral programme |
+| H2 2028 | Creator marketplace, predictive learning (§12.3) | University licences with insights; Southeast Asia |
+
+Teach mode, fork and Gap Check moved from Q2 to Q4 2027 to keep the pilot quarter realistic. Compliance work (deletion, privacy notice, PSE) moved after launch by EDO's decision; launch is free-only, so nothing is charged before payments exist. **Risk to review:** UU PDP expects a privacy notice whenever personal data is collected, so a short notice at sign-up from launch day is still advisable.
+
+**Overall operating break-even (recount, replaces ~35 / ~100):** monthly costs ≈ Rp5.0M = hosting and database Rp1.2M + admin and tools ≈ Rp0.8M (estimate: freelance accounting, tools, bank fees) + marketing Rp3M. Contribution per paying user Rp39k (worst case, 3× output rule) to Rp45k (typical), after own AI, AI of ~24 free users (4% conversion) and 3% fees. **Break-even ≈ 110–130 paying users; use ~130** (≈ 3,200 total users). With the deck cache (§8.7) ≈ 93. **The Lean Canvas break-even line must be updated to "~130 paying users covers all monthly operating costs incl. Rp3M marketing".**
+
+**Pilot (Q2 2027):** BINUS STEM students using Knot vs usual tools; pre/post test in the same course, preparation time, return before the exam, plus §11.7 metrics. Survey results go in proposal 6.4 (placeholders until filled).
+
+**Checked for Section 6:** front end React + TypeScript + Vite + ELK layout; API Hono + Zod on Node (Render, Singapore); Supabase (Postgres + RLS, Auth, Storage, Realtime); file reading with pdf.js and fflate; model adapters for Anthropic and OpenAI (`ai/gateway.ts`); CI runs lint, 147 test files (≈ 1,400 tests) and build; staging deploys to Fly.io. Note: `DEFAULT_MODEL` in `ai/gateway.ts` is `claude-opus-5-5`; production sets `AI_MODEL=anthropic:claude-haiku-5-5` in `render.yaml`. If that variable is ever missing, AI cost rises about 40×; consider making Haiku the code default.
+
