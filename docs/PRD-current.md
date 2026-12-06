@@ -679,3 +679,10 @@ Exam tools, active-learning tools and group-study features are all ready by the 
 - **Product signals from open answers:** accuracy and dependence are the main worries; PDF summaries that cover only some slides, and slides with images the AI cannot read, support page-by-page extraction and vision; unfamiliarity → onboarding tutorial in the pilot.
 - **Proposal:** Section 1.3 and Appendix D (method, profile, tables, themes, implications, limitations, translated questionnaire). No group-study question was asked, so 1.2.5 has no survey figure. Respondent names are not reported.
 - **AI_TRIAL_JOBS (code check):** with `AI_TRIAL_USERS_SINCE` set (render.yaml: 2026-12-05T18:52Z), accounts created after that time get `AI_TRIAL_JOBS` AI runs in total, ever (default 1), then a 429 "this demo account has used its free AI generation"; jobs that failed before spending tokens don't count. Older accounts keep the monthly quota (`AI_QUOTA_MONTHLY_JOBS` = 30). Because judges now get the front-end prototype (§12.11), raising it to 10 for judging (§12.6) is only needed if judges are also given the live app.
+
+### 12.13 Final proposal edit (6 Dec 2026)
+
+- One final file (Executive Summary, Sections 1–6, Appendices A–H, editor notes): ≈ 4,570 words of main text, the same length as the 9.9-page draft.
+- Executive Summary now carries the survey's three headline numbers (86% switch apps, 67% struggle to re-find AI explanations, 69% got wrong or out-of-scope answers). 2.2.3 ties source citations to the survey's top worry (accuracy); 6.4 ties "AI supports, not replaces" to the survey's fear of dependence.
+- Trimmed 1.1, 1.2.1–1.2.3, 1.3, 1.4, 2.2.5, 2.4, 5.3, 6.3; roadmap Q1 2027 shortened to "full working version of the study loop" plus the planned features.
+- Checks: every appendix A–H is referenced from the main text; no leftover survey placeholders or running-product claims; break-even (~130), pilot (Q2 2027) and survey figures match across summary, sections and appendices.
